@@ -41,16 +41,12 @@ public final class OnboardingActivity extends AppCompatActivity {
         ImageView brand=new ImageView(this);
         brand.setImageResource(R.drawable.ic_routix);
         brand.setContentDescription(getString(R.string.app_name));
-        LinearLayout.LayoutParams logo=new LinearLayout.LayoutParams(dp(88),dp(88));
+        LinearLayout.LayoutParams logo=new LinearLayout.LayoutParams(dp(64),dp(64));
         logo.gravity=Gravity.CENTER_HORIZONTAL;
         page.addView(brand,logo);
 
-        TextView title=label(getString(R.string.app_name),28,Typeface.BOLD,theme.text);
-        title.setGravity(Gravity.CENTER);
-        add(page,title,18);
-
         TextView permission=label(getString(R.string.permission_location_title),21,Typeface.BOLD,theme.text);
-        add(page,permission,40);
+        add(page,permission,24);
         TextView detail=label(getString(R.string.permission_location_explanation),15,Typeface.NORMAL,theme.muted());
         add(page,detail,8);
         status=label("",13,Typeface.NORMAL,theme.muted());
