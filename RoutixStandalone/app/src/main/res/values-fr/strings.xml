@@ -193,4 +193,5 @@
     <string name="navigation_gps_imprecise">GPS imprécis • progression conservée</string>
     <string name="tts_in">dans</string>
     <string name="tts_metres">mètres</string>
+    <string name="guidance_join_start">Rejoignez le départ</string>
 </resources>

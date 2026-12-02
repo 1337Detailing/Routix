@@ -193,4 +193,5 @@
     <string name="navigation_gps_imprecise">GPS inaccurate · progress saved</string>
     <string name="tts_in">in</string>
     <string name="tts_metres">metres</string>
+    <string name="guidance_join_start">Go to start</string>
 </resources>
