@@ -69,3 +69,15 @@ Vérifier sur téléphone : taille de texte élevée, paysage, refus et révocat
 
 ### Limites restantes
 Compose/MVVM, DataStore, nouvelle architecture de navigation, Material You dynamique, packs d'icônes, flou/verre, fournisseurs de cartes supplémentaires, widgets déplaçables, unités, voix avancée, export/import complet, fréquence GPS et mesures en conduite restent à développer ou à vérifier. Les bugs de guidage après 20 minutes et de tracé d'approche ne sont pas déclarés résolus. Tester la rotation, les grands caractères, les interactions drag-and-drop et le guidage physique avant publication.
+
+## Signal 2.3 — refonte visuelle de troisième étape
+Le build de phase 2 (bb2cf07) a effectivement réussi, mais il réutilisait trop de dispositions et la mise à jour intégrée ne suit que master. Signal est une nouvelle direction visuelle : papier chaud, carbone, vert citron, typographie forte, pictogrammes géométriques. Le nom de version debug est 2.3.0-signal-debug pour permettre de distinguer clairement cette version.
+- Nouvelle barre de carte avec marque Routix, indicateur GPS et compteur vertical ; commandes de carte et panneau de départ ; guidage et menu d'actions de terrain.
+- Navigation basse pleine largeur, sélection contrastée et nouveaux pictogrammes.
+- Session : grande mesure de distance, données en direct, actions et pause. Références de vues libérées hors écran.
+- Bibliothèque compacte à vignettes latérales, recherche, filtres, dossiers et accès aux détails ; détail du parcours et historique entièrement recomposés.
+- Réglages : index de catégories, navigation interne, recherche globale, interrupteurs natifs, aperçu actif et option Material You sur Android 12 et supérieur ; profils préexistants conservés.
+- Aperçus GPX : projection calculée à la taille du widget, grille, segments non reliés lors de coupures GPS, points échantillonnés et trajet dessiné sans rebalayer tout le fichier à chaque frame.
+- Écran autorisations : illustration originale de trajet, identité Signal, contrôle du retour tactile.
+- Tests visuels étendus à quatre thèmes et test d'interaction des catégories.
+Les données, les identifiants de paquet debug et stable, la signature de debug, le moteur GPS et le stockage sont conservés. Toujours Java/AppCompat : une migration Compose/DataStore complète reste un chantier distinct ; le problème longue durée et la route d'approche doivent encore être reproduits sur téléphone. Aucun push master ni déploiement Play.

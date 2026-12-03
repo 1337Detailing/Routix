@@ -14,7 +14,7 @@ final class SettingsProfiles {
     private static final String STORE="ui_profiles_v1";
     private static final Map<String,Class<?>> TYPES=new LinkedHashMap<>();
     static {
-        add(Boolean.class,"compact_ui","auto_night","map_auto_zoom","map_tilt","default_heading_up",
+        add(Boolean.class,"compact_ui","ui_dynamic_color","auto_night","map_auto_zoom","map_tilt","default_heading_up",
             "guide_to_start","show_speed","haptics","voice_markers","battery_saver","keep_screen",
             "animations","rich_animations","gpx_match_roads","erase_passed","routes_favorites_only","routes_sort_name");
         add(Integer.class,"ui_accent_color","ui_corner_level","ui_text_scale","recording_color",

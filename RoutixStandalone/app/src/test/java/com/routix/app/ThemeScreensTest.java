@@ -28,8 +28,8 @@ public class ThemeScreensTest {
     }
     @Test public void populatedWorkspacesRenderInEveryFlavor()throws Exception{
         SharedPreferences prefs=RuntimeEnvironment.getApplication().getSharedPreferences("routix",0);
-        for(String flavor:new String[]{"sand"}){
-            prefs.edit().clear().putString("theme_flavor",flavor).putBoolean("animations",false).commit();
+        for(String flavor:new String[]{"light","dark","amoled","auto"}){
+            prefs.edit().clear().putString("ui_theme_mode",flavor).putBoolean("animations",false).commit();
             try(ActivityController<RoutixActivity> controller=Robolectric.buildActivity(RoutixActivity.class).create()){
                 RoutixActivity a=controller.get();RouteStore store=(RouteStore)get(a,"store");File route=new File(store.routesDir(),"ui-fixture.gpx");
                 String xml="<gpx version=\"1.1\"><trk><name>Tournée du centre</name><trkseg><trkpt lat=\"48.898\" lon=\"7.962\"/><trkpt lat=\"48.899\" lon=\"7.963\"/><trkpt lat=\"48.899\" lon=\"7.964\"/></trkseg></trk></gpx>";
@@ -37,8 +37,8 @@ public class ThemeScreensTest {
                 RouteFolderStore folders=(RouteFolderStore)get(a,"folderStore");folders.create("Exemple");folders.move(route,"Exemple");folders.setExpanded("Exemple",true);
                 set(a,"detailFile",route);set(a,"systemTop",24);set(a,"systemBottom",24);
                 FrameLayout root=(FrameLayout)get(a,"root");Method show=RoutixActivity.class.getDeclaredMethod("showTab",String.class,boolean.class);show.setAccessible(true);
-                for(String page:new String[]{"record","routes","detail","hours","settings","more","gpxlab"}){
-                    show.invoke(a,page,false);render(root,flavor+"-"+page);View header=(View)get(a,"topBar"),dock=(View)get(a,"dock"),content=(View)get(a,"contentHost");assertTrue(page,content.getTop()>=header.getBottom());assertTrue(page,content.getBottom()<=dock.getTop());
+                for(String page:new String[]{"map","record","routes","detail","hours","settings","more","gpxlab","stats"}){
+                    show.invoke(a,page,false);render(root,flavor+"-"+page);View header=(View)get(a,"topBar"),dock=(View)get(a,"dock"),content=(View)get(a,"contentHost");if("map".equals(page)){assertEquals(View.VISIBLE,header.getVisibility());assertTrue(content.getTop()>=header.getBottom());}else{assertEquals(page,View.GONE,header.getVisibility());assertTrue(page,content.getTop()>=24);}assertTrue(page,content.getBottom()<=dock.getTop());
                 }
                 set(a,"guiding",true);set(a,"guidingRoute",store.parse(route));show.invoke(a,"map",false);render(root,flavor+"-guidance");assertTrue(((View)get(a,"contentHost")).getTop()>=((View)get(a,"topBar")).getBottom());
                 route.delete();
@@ -48,7 +48,7 @@ public class ThemeScreensTest {
     }
     @Test public void permissionsScreenRendersInLightAndDark()throws Exception{
         SharedPreferences prefs=RuntimeEnvironment.getApplication().getSharedPreferences("routix",0);
-        for(String flavor:new String[]{"sand"}){prefs.edit().clear().putString("theme_flavor",flavor).commit();try(ActivityController<OnboardingActivity> c=Robolectric.buildActivity(OnboardingActivity.class).create()){render(c.get().findViewById(android.R.id.content),flavor+"-permissions");}}
+        for(String flavor:new String[]{"light","dark","amoled"}){prefs.edit().clear().putString("ui_theme_mode",flavor).commit();try(ActivityController<OnboardingActivity> c=Robolectric.buildActivity(OnboardingActivity.class).create()){render(c.get().findViewById(android.R.id.content),flavor+"-permissions");}}
         prefs.edit().clear().commit();
     }
 }

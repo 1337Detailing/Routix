@@ -84,7 +84,7 @@ public class RoutixActivity extends AppCompatActivity {
         Configuration.getInstance().setCacheMapTileCount((short)64);Configuration.getInstance().setTileFileSystemCacheMaxBytes(64L*1024*1024);Configuration.getInstance().setTileFileSystemCacheTrimBytes(48L*1024*1024);Configuration.getInstance().setUserAgentValue(getPackageName()+"/2.1 Routix");Configuration.getInstance().setOsmdroidBasePath(new File(getCacheDir(),"osmdroid"));Configuration.getInstance().setOsmdroidTileCache(new File(getCacheDir(),"osmdroid/tiles"));
         root=new FrameLayout(this);root.setBackgroundColor(BG);buildMap();topBar=buildTopBar();contentHost=new LinearLayout(this);contentHost.setOrientation(LinearLayout.VERTICAL);dock=buildDock();root.addView(topBar);root.addView(contentHost);root.addView(dock);setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root,(v,in)->{androidx.core.graphics.Insets b=in.getInsets(WindowInsetsCompat.Type.systemBars()|WindowInsetsCompat.Type.displayCutout());systemTop=b.top;systemBottom=b.bottom;positionChrome();return in;});ViewCompat.requestApplyInsets(root);
-        if(state!=null&&state.getString("detail_file")!=null)detailFile=new File(store.routesDir(),new File(state.getString("detail_file")).getName());showTab(state==null?"map":state.getString("workspace","map"),false);ensureLocation();applyRuntimePrefs();new Thread(()->{store.restoreBackups();runOnUiThread(()->{if(!isDestroyed()&&"routes".equals(selectedTab))showTab("routes",false);});},"restore-backups").start();
+        if(state!=null)settingsCategory=state.getString("settings_category","");if(state!=null&&state.getString("detail_file")!=null)detailFile=new File(store.routesDir(),new File(state.getString("detail_file")).getName());showTab(state==null?"map":state.getString("workspace","map"),false);ensureLocation();applyRuntimePrefs();new Thread(()->{store.restoreBackups();runOnUiThread(()->{if(!isDestroyed()&&"routes".equals(selectedTab))showTab("routes",false);});},"restore-backups").start();
     }
 
     private void applyThemeTokens(){theme=RoutixTheme.from(prefs);BG=theme.background;SURFACE=theme.surface;SURFACE2=theme.surface0;TEXT=theme.content;MUTED=theme.secondaryContent;GREEN=theme.success;PEACH=theme.warning;RED=theme.error;MAUVE=theme.mauve;BLUE=theme.blue;PINK=theme.pink;TEAL=theme.teal;YELLOW=theme.yellow;}
@@ -169,7 +169,7 @@ public class RoutixActivity extends AppCompatActivity {
 
     private void showTab(String key,boolean animate){
         if("hours".equals(key)||"planlab".equals(key))key="more";
-        selectedTab=key;if(!"record".equals(key)){recordMain=null;recordStatus=null;recordDistance=null;recordPoints=null;recordEvents=null;recordElapsed=null;recordAverage=null;reverseButton=null;twoSidesButton=null;pauseButton=null;}if(!"map".equals(key)){guideCue=null;guideDistance=null;guideProgress=null;}contentHost.animate().cancel();contentHost.setAlpha(1);contentHost.setTranslationY(0);contentHost.setScaleX(1);contentHost.setScaleY(1);contentHost.removeAllViews();boolean mapMode="map".equals(key);map.setVisibility(mapMode&&offline?View.VISIBLE:View.GONE);if(modern!=null)modern.setVisible(mapMode&&!offline);topBar.setVisibility(mapMode?View.VISIBLE:View.GONE);if(mapAttribution!=null){mapAttribution.setVisibility(mapMode?View.VISIBLE:View.GONE);mapAttribution.setText(offline?"© OpenStreetMap contributors":"© OpenFreeMap · OpenMapTiles · OpenStreetMap");}
+        selectedTab=key;if(!"record".equals(key)){recordMain=null;recordStatus=null;recordDistance=null;recordPoints=null;recordEvents=null;recordElapsed=null;recordAverage=null;reverseButton=null;twoSidesButton=null;pauseButton=null;}guideCue=null;guideDistance=null;guideProgress=null;contentHost.animate().cancel();contentHost.setAlpha(1);contentHost.setTranslationY(0);contentHost.setScaleX(1);contentHost.setScaleY(1);contentHost.removeAllViews();boolean mapMode="map".equals(key);map.setVisibility(mapMode&&offline?View.VISIBLE:View.GONE);if(modern!=null)modern.setVisible(mapMode&&!offline);topBar.setVisibility(mapMode?View.VISIBLE:View.GONE);if(mapAttribution!=null){mapAttribution.setVisibility(mapMode?View.VISIBLE:View.GONE);mapAttribution.setText(offline?"© OpenStreetMap contributors":"© OpenFreeMap · OpenMapTiles · OpenStreetMap");}
         if(mapMode){contentHost.addView(mapCard());}else if("record".equals(key))contentHost.addView(recordPage());else if("routes".equals(key))contentHost.addView(routesPage());else if("detail".equals(key)&&detailFile!=null)contentHost.addView(routeDetailPage(detailFile));else if("gpxlab".equals(key))contentHost.addView(gpxLabPage());else if("settings".equals(key))contentHost.addView(settingsPage());else if("stats".equals(key))contentHost.addView(statsPage());else if("more".equals(key))contentHost.addView(morePage());recordSheet="record".equals(key)?contentHost:null;applyRuntimePrefs();updateDock();positionChrome();if(mapMode)drawRecordingTrace();
         if(mapMode&&guiding&&tracker!=null)updateRouteGuidance(lastLocation);if(animate&&RoutixTheme.motion(prefs)&&!(guiding&&prefs.getBoolean("battery_saver",true))){int d=animDuration();contentHost.setAlpha(0);contentHost.setTranslationY(dp((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))?20:8));contentHost.setScaleX((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))?.982f:1f);contentHost.setScaleY((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))?.982f:1f);contentHost.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(d).start();}
     }
@@ -210,16 +210,16 @@ public class RoutixActivity extends AppCompatActivity {
         guideDistance=compactMetric("—",getString(R.string.metric_remaining));essential.addView(guideDistance,new LinearLayout.LayoutParams(0,dp(48),1));
         TextView follow=actionIcon("locate",getString(R.string.route_follow),()->{guidanceCameraFollow=true;recenter();});addBeside(essential,follow,dp(48),dp(48),5);
         TextView stop=pill(getString(R.string.route_stop),RED);stop.setOnClickListener(v->stopGuidance());addBeside(essential,stop,dp(72),dp(48),5);
-        TextView more=actionIcon("menu","Actions de guidage",()->{});
+        TextView more=actionIcon("menu","Actions de guidage",null);
         addBeside(essential,more,dp(48),dp(48),5);card.addView(essential);
         LinearLayout secondary=new LinearLayout(this);secondary.setGravity(Gravity.CENTER_VERTICAL);secondary.setPadding(0,dp(8),0,0);secondary.setVisibility(View.GONE);
         guideProgress=compactMetric("—",getString(R.string.metric_covered));secondary.addView(guideProgress,new LinearLayout.LayoutParams(0,dp(48),1));
         TextView resume=pill(getString(R.string.route_resume_here),SURFACE2);resume.setOnClickListener(v->resumeGuidanceHere());addBeside(secondary,resume,0,dp(48),8,1);
         card.addView(secondary);
-        more.setOnClickListener(v->{press(v);secondary.setVisibility(secondary.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);});
+        more.setOnClickListener(v->{press(v);new RoutixDialogs.Builder(this).setTitle("Actions de guidage").setItems(new String[]{"Progression","Reprendre ici","Repère : marche arrière","Repère : deux côtés"},(d,w)->{if(w==0){secondary.setVisibility(secondary.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}else if(w==1)resumeGuidanceHere();else if(w==2)addGuidanceFlag("REVERSE","Marche arrière");else addGuidanceFlag("TWO_SIDES","2 côtés");}).show();});
         floating.addView(card);return floating;
     }
-    private TextView flagBubble(String glyph,int color){TextView t=text(glyph,22,Typeface.BOLD,color);t.setGravity(Gravity.CENTER);t.setBackground(surface(SURFACE2,23));t.setElevation(dp(4));return t;}
+    
 
     private View recordPage(){
         ScrollView sv=new ScrollView(this);sv.setFillViewport(true);LinearLayout p=page("Session","Enregistrement GPS");
@@ -367,17 +367,32 @@ public class RoutixActivity extends AppCompatActivity {
     }
 
     private View routeDetailPage(File file){
-        RouteStore.Summary route=store.parse(file);ScrollView scroll=new ScrollView(this);
-        LinearLayout page=page(store.displayName(file),formatDistance(route.distanceM)+" · "+formatDuration(route.durationMs));
-        LinearLayout tools=new LinearLayout(this);TextView back=pill("‹  Bibliothèque",SURFACE);back.setOnClickListener(v->showTab("routes",true));tools.addView(back,new LinearLayout.LayoutParams(0,dp(48),1));TextView fav=actionIcon("star",store.isFavorite(file)?"Retirer des favoris":"Ajouter aux favoris",()->{store.setFavorite(file,!store.isFavorite(file));showTab("detail",false);});addBeside(tools,fav,dp(48),dp(48),8);page.addView(tools);
-        RoutePreviewView preview=new RoutePreviewView(this);preview.setPoints(route.points);preview.setBackground(surface(SURFACE2,28));preview.setClipToOutline(true);LinearLayout.LayoutParams previewLayout=new LinearLayout.LayoutParams(-1,dp(240));previewLayout.topMargin=dp(16);page.addView(preview,previewLayout);
-        page.addView(section(getString(R.string.routes_ready)));TextView start=pill(getString(R.string.routes_guide),accent);start.setOnClickListener(v->startGuidance(route));page.addView(start,new LinearLayout.LayoutParams(-1,dp(58)));
-        menu(page,getString(R.string.routes_plan),route.events.size()+" repères · "+route.points.size()+" points",()->PrintablePlan.open(this,route,store.displayName(file)));menu(page,getString(R.string.routes_improve),getString(R.string.routes_reorder_help),()->improveRoute(file,route));
+        RouteStore.Summary route=store.parse(file);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
+        LinearLayout page=page("Parcours",store.displayName(file));
+        LinearLayout tools=new LinearLayout(this);
+        TextView back=pill("‹  Bibliothèque",SURFACE);back.setOnClickListener(v->showTab("routes",true));tools.addView(back,new LinearLayout.LayoutParams(0,dp(48),1));
+        TextView fav=actionIcon("star",store.isFavorite(file)?"Retirer des favoris":"Ajouter aux favoris",()->{store.setFavorite(file,!store.isFavorite(file));showTab("detail",false);});
+        if(store.isFavorite(file)){fav.setBackground(surface(accent,18));TerrainIcon star=new TerrainIcon("star",theme.onAccent());star.setBounds(0,0,dp(22),dp(22));fav.setCompoundDrawables(null,star,null,null);}
+        addBeside(tools,fav,dp(48),dp(48),8);TextView more=actionIcon("menu","Outils du parcours",()->routeMenu(file,route));addBeside(tools,more,dp(48),dp(48),8);page.addView(tools);
+        LinearLayout portrait=column();portrait.setPadding(dp(12),dp(12),dp(12),dp(12));portrait.setBackground(surface(SURFACE,28));
+        RoutePreviewView preview=new RoutePreviewView(this);preview.setPoints(route.points);preview.setBackground(surface(SURFACE2,22));preview.setClipToOutline(true);portrait.addView(preview,new LinearLayout.LayoutParams(-1,dp(205)));
+        TextView distance=text("",38,Typeface.BOLD,TEXT);setLiveMetric(distance,formatDistance(route.distanceM),"Longueur du parcours",38);distance.setPadding(dp(6),0,0,0);addSpaced(portrait,distance,-2,14);
+        LinearLayout metrics=new LinearLayout(this);metrics.addView(liveMetric(formatDuration(route.durationMs),"Durée"),new LinearLayout.LayoutParams(0,dp(66),1));
+        addBeside(metrics,liveMetric(String.valueOf(route.events.size()),"Repères"),0,dp(66),8,1);addSpaced(portrait,metrics,-2,12);
+        TextView start=pill(getString(R.string.routes_guide),accent);start.setOnClickListener(v->startGuidance(route));addSpaced(portrait,start,58,14);addSpaced(page,portrait,-2,12);
+        page.addView(section("Préparer la tournée"));
+        menu(page,getString(R.string.routes_plan),route.points.size()+" points",()->PrintablePlan.open(this,route,store.displayName(file)));
+        menu(page,getString(R.string.routes_improve),getString(R.string.routes_reorder_help),()->improveRoute(file,route));
         StreetPassageStore.Insight insight=new StreetPassageStore(this).read(file.getName());
-        if(insight!=null){page.addView(section("Intelligence de tournée"));LinearLayout intel=new LinearLayout(this);intel.setOrientation(LinearLayout.VERTICAL);intel.setPadding(dp(14),dp(12),dp(14),dp(12));intel.setBackground(surface(SURFACE,20));intel.addView(text(insight.unique+" rues reconnues • "+insight.passages+" passages • "+insight.repeats+" répétition"+(insight.repeats>1?"s":""),13,Typeface.BOLD,TEXT));intel.addView(text(formatDistance(insight.coveredMeters)+" de portions reconnues • "+insight.directedCells+" secteurs directionnels"+(insight.opposite>0?" • "+insight.opposite+" parcourus dans les 2 sens":""),11,Typeface.NORMAL,MUTED));int shown=Math.min(8,insight.streets.size());for(int i=0;i<shown;i++)intel.addView(text(insight.streets.get(i),11,Typeface.NORMAL,MUTED));if(insight.streets.size()>shown)intel.addView(text("+"+(insight.streets.size()-shown)+" autres rues",11,Typeface.BOLD,accent));page.addView(intel);}
+        if(insight!=null){page.addView(section("Intelligence de tournée"));LinearLayout intel=column();intel.setPadding(dp(14),dp(12),dp(14),dp(12));intel.setBackground(surface(SURFACE,18));
+            intel.addView(text(insight.unique+" rues reconnues • "+insight.passages+" passages • "+insight.repeats+" répétitions",13,Typeface.BOLD,TEXT));
+            intel.addView(text(formatDistance(insight.coveredMeters)+" de portions reconnues • "+insight.directedCells+" secteurs directionnels"+(insight.opposite>0?" • "+insight.opposite+" parcourus dans les 2 sens":""),12,Typeface.NORMAL,MUTED));
+            int shown=Math.min(8,insight.streets.size());for(int i=0;i<shown;i++)intel.addView(text(insight.streets.get(i),12,Typeface.NORMAL,MUTED));if(insight.streets.size()>shown)intel.addView(text("+"+(insight.streets.size()-shown)+" autres rues",12,Typeface.BOLD,TEXT));page.addView(intel);}
+        page.addView(section("Organisation"));
         menu(page,"Dossier",folderStore.folderOf(file).isEmpty()?getString(R.string.routes_no_folder):folderStore.folderOf(file),()->moveRouteDialog(file));
-        menu(page,getString(R.string.action_rename),store.displayName(file),()->rename(file));menu(page,getString(R.string.action_share),"Fichier GPX",()->share(file));
-        menu(page,"Tous les outils","Favoris, duplication, amélioration, GPX Lab et suppression",()->routeMenu(file,route));scroll.addView(page);return scroll;
+        menu(page,getString(R.string.action_rename),store.displayName(file),()->rename(file));
+        menu(page,getString(R.string.action_share),"Fichier GPX",()->share(file));
+        menu(page,"Tous les outils","Duplication, export, GPX Lab et suppression",()->routeMenu(file,route));scroll.addView(page);return scroll;
     }
 
     private void routeMenu(File f,RouteStore.Summary s){String[] x={store.isFavorite(f)?getString(R.string.routes_remove_favourite):getString(R.string.routes_add_favourite),getString(R.string.routes_move),getString(R.string.action_rename),getString(R.string.action_duplicate),getString(R.string.routes_improve),"Partager le GPX","Générer le plan","Avancé : GPX Lab",getString(R.string.export_kml),getString(R.string.export_csv),getString(R.string.action_delete)};new RoutixDialogs.Builder(this).setTitle(store.displayName(f)).setMessage(formatDistance(s.distanceM)+" • "+formatDuration(s.durationMs)+" • "+s.points.size()+" points").setItems(x,(d,w)->{if(w==0){store.setFavorite(f,!store.isFavorite(f));showTab("routes",false);}else if(w==1)moveRouteDialog(f);else if(w==2)rename(f);else if(w==3){File copy=store.duplicate(f);if(copy!=null)folderStore.move(copy,folderStore.folderOf(f));showTab("routes",false);}else if(w==4)improveRoute(f,s);else if(w==5)share(f);else if(w==6)PrintablePlan.open(this,s,store.displayName(f));else if(w==7){prefs.edit().putString("gpx_lab_file",f.getName()).apply();showTab("gpxlab",true);}else if(w==8)shareConverted(f,true);else if(w==9)shareConverted(f,false);else confirmDelete(f);}).show();}
@@ -442,22 +457,25 @@ public class RoutixActivity extends AppCompatActivity {
     }
 
     private View statsPage(){
-        ScrollView sv=new ScrollView(this);LinearLayout p=page(getString(R.string.screen_stats),"");
+        ScrollView sv=new ScrollView(this);sv.setFillViewport(true);LinearLayout p=page("Activité","Historique de guidage");
         List<SessionStatsStore.Entry> entries=new SessionStatsStore(prefs).entries();
         long totalDuration=SessionStatsStore.totalDuration(entries);double totalDistance=SessionStatsStore.totalDistance(entries);
-        double avgKmh=totalDuration>0?(totalDistance/1000d)/(totalDuration/3600000d):0;
-        LinearLayout summary=new LinearLayout(this);summary.setPadding(0,0,0,dp(10));
-        summary.addView(bigMetric(String.valueOf(entries.size()),getString(R.string.metric_routes),BLUE),new LinearLayout.LayoutParams(0,dp(100),1));
-        LinearLayout.LayoutParams sm=new LinearLayout.LayoutParams(0,dp(100),1);sm.leftMargin=dp(8);summary.addView(bigMetric(formatDistance(totalDistance),getString(R.string.metric_distance),GREEN),sm);
-        p.addView(summary);
-        LinearLayout totals=new LinearLayout(this);
-        totals.addView(bigMetric(formatDuration(totalDuration),getString(R.string.metric_duration),MAUVE),new LinearLayout.LayoutParams(0,dp(100),1));
-        LinearLayout.LayoutParams av=new LinearLayout.LayoutParams(0,dp(100),1);av.leftMargin=dp(8);totals.addView(bigMetric(String.format(Locale.getDefault(),"%.1f km/h",avgKmh),getString(R.string.stats_average_short),PEACH),av);p.addView(totals);
+        double avgKmh=totalDuration>0?totalDistance*3600d/totalDuration:0;
+        LinearLayout hero=column();hero.setPadding(dp(18),dp(18),dp(18),dp(18));hero.setBackground(surface(SURFACE,28));
+        TextView total=text("",42,Typeface.BOLD,TEXT);setLiveMetric(total,formatDistance(totalDistance),"Distance cumulée",42);hero.addView(total);
+        LinearLayout bottom=new LinearLayout(this);bottom.addView(liveMetric(String.valueOf(entries.size()),"Tournées"),new LinearLayout.LayoutParams(0,dp(72),1));addBeside(bottom,liveMetric(formatDuration(totalDuration),"Durée"),0,dp(72),8,1);addSpaced(hero,bottom,-2,16);
+        addSpaced(hero,liveMetric(String.format(Locale.getDefault(),"%.1f km/h",avgKmh),"Vitesse moyenne"),66,8);p.addView(hero);
         p.addView(section(getString(R.string.stats_history)));
         if(entries.isEmpty())p.addView(infoCard(getString(R.string.stats_no_routes),getString(R.string.stats_no_routes_summary)));
-        else for(int i=0;i<Math.min(30,entries.size());i++){SessionStatsStore.Entry e=entries.get(i);String name=e.route.isEmpty()?"Tournée":e.route.replaceFirst("\\.gpx$","");String body=formatDate(e.started)+" • "+formatDistance(e.distanceM)+" • "+formatDuration(e.durationMs);p.addView(infoCard(name,body));}
+        else for(int i=0;i<Math.min(30,entries.size());i++){
+            SessionStatsStore.Entry e=entries.get(i);String name=e.route.isEmpty()?"Tournée":e.route.replaceFirst("\\.gpx$","");
+            LinearLayout row=column();row.setPadding(dp(14),dp(12),dp(14),dp(12));row.setBackground(surface(SURFACE,18));
+            row.addView(text(name,16,Typeface.BOLD,TEXT));row.addView(text(formatDate(e.started),12,Typeface.NORMAL,MUTED));
+            LinearLayout metrics=new LinearLayout(this);metrics.addView(liveMetric(formatDistance(e.distanceM),"Distance"),new LinearLayout.LayoutParams(0,dp(58),1));addBeside(metrics,liveMetric(formatDuration(e.durationMs),"Durée"),0,dp(58),8,1);addSpaced(row,metrics,-2,8);addSpaced(p,row,-2,8);
+        }
         sv.addView(p);return sv;
     }
+
     private void menu(LinearLayout p,String title,String subtitle,Runnable action){LinearLayout row=settingsRow(title,subtitle);row.setMinimumHeight(dp(64));row.setOnClickListener(v->action.run());p.addView(row);}
     private View settingsPage(){
         ScrollView sv=new ScrollView(this);sv.setFillViewport(true);LinearLayout p=page("Réglages","Configuration de Routix");
@@ -465,13 +483,15 @@ public class RoutixActivity extends AppCompatActivity {
         p.addView(section("Profils"));
         menu(p,"Profils de réglages","Sauvegarder et basculer",this::profilesMenu);
         p.addView(section("Apparence"));
+        p.addView(appearancePreview());
+        if(android.os.Build.VERSION.SDK_INT>=31)p.addView(toggleRow("Couleurs système","Palette Android Material You","ui_dynamic_color",false,this::refreshInterfaceTheme));
         p.addView(stringChoiceRow("Thème","ui_theme_mode",new String[]{"auto","light","dark","amoled"},new String[]{"Système","Clair","Sombre","AMOLED"},"auto",this::refreshInterfaceTheme));
         p.addView(colorSettingRow("Couleur d’accent","ui_accent_color",accent,this::refreshInterfaceTheme));
         p.addView(toggleRow("Interface compacte","Réduire les espacements","compact_ui",false,()->showTab("settings",false)));
         p.addView(choiceRow("Arrondi des coins","ui_corner_level",new int[]{0,1,2},new String[]{"Discret","Doux","Très arrondi"},1,this::refreshChromeOnly));
         p.addView(choiceRow("Taille du texte","ui_text_scale",new int[]{90,100,115,130},new String[]{"90 %","100 %","115 %","130 %"},100,this::refreshChromeOnly));
         p.addView(stringChoiceRow("Police","ui_font",new String[]{"sans-serif","sans-serif-condensed","serif","monospace"},new String[]{"Standard","Compacte","Avec empattements","Monospace"},"sans-serif",this::refreshChromeOnly));
-        menu(p,"Réinitialiser l’apparence","",()->{prefs.edit().remove("ui_theme_mode").remove("ui_accent_color").remove("compact_ui").remove("ui_corner_level").remove("ui_text_scale").remove("ui_font").apply();refreshInterfaceTheme();showTab("settings",false);});
+        menu(p,"Réinitialiser l’apparence","",()->{prefs.edit().remove("ui_theme_mode").remove("ui_accent_color").remove("ui_dynamic_color").remove("compact_ui").remove("ui_corner_level").remove("ui_text_scale").remove("ui_font").apply();refreshInterfaceTheme();showTab("settings",false);});
         p.addView(section("Langue"));
         p.addView(stringChoiceRow(getString(R.string.language_title),"app_language",
             new String[]{"","fr","en","ru","de","pl"},
@@ -536,6 +556,12 @@ public class RoutixActivity extends AppCompatActivity {
         Runnable render=()->renderSettingsGroups(results,categories,groups,search.getText().toString());
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence v,int st,int c,int a){}public void onTextChanged(CharSequence v,int st,int before,int count){render.run();}public void afterTextChanged(Editable v){}});
         render.run();sv.addView(p);return sv;
+    }
+    private View appearancePreview(){
+        LinearLayout panel=column();panel.setPadding(dp(15),dp(14),dp(15),dp(14));panel.setBackground(surface(SURFACE,28));
+        panel.addView(text("Aperçu de l’interface",15,Typeface.BOLD,TEXT));
+        LinearLayout sample=new LinearLayout(this);sample.addView(pill("Action",accent),new LinearLayout.LayoutParams(0,dp(48),1));addBeside(sample,liveMetric("12,5 km","Exemple"),0,dp(48),8,1);addSpaced(panel,sample,-2,12);
+        panel.addView(text("Palette active · forme et taille actuelles",11,Typeface.NORMAL,MUTED));return panel;
     }
     private void renderSettingsGroups(LinearLayout out,List<String> categories,List<LinearLayout> groups,String value){
         out.removeAllViews();String query=value.trim().toLowerCase(Locale.ROOT);
@@ -684,7 +710,7 @@ public class RoutixActivity extends AppCompatActivity {
         EditText hex=new EditText(this);hex.setSingleLine(true);hex.setText(String.format(Locale.US,"#%06X",0xFFFFFF&current));hex.setTextColor(TEXT);hex.setHintTextColor(MUTED);hex.setInputType(InputType.TYPE_CLASS_TEXT);hex.setBackground(surface(SURFACE2,16));hex.setPadding(dp(12),0,dp(12),0);
         for(int color:palette){TextView chip=new TextView(this);chip.setBackground(surface(color,99));android.widget.GridLayout.LayoutParams cp=new android.widget.GridLayout.LayoutParams();cp.width=dp(52);cp.height=dp(48);cp.setMargins(dp(4),dp(4),dp(4),dp(4));chip.setContentDescription(String.format(Locale.US,"Couleur #%06X",color&0xffffff));chips.addView(chip,cp);chip.setOnClickListener(v->hex.setText(String.format(Locale.US,"#%06X",0xFFFFFF&color)));}
         panel.addView(chips,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,dp(50));hp.topMargin=dp(12);panel.addView(hex,hp);
-        new RoutixDialogs.Builder(this).setTitle(title).setMessage("Choisis un preset ou saisis librement une couleur hexadécimale (#RRGGBB).").setView(panel).setNegativeButton(getString(R.string.action_cancel),null).setPositiveButton("Appliquer",(d,w)->{try{String raw=hex.getText().toString().trim();if(!raw.startsWith("#"))raw="#"+raw;int color=Color.parseColor(raw);prefs.edit().putInt(key,color).apply();if(changed!=null)changed.run();showTab("settings",false);}catch(Exception e){toast("Couleur invalide");}}).show();
+        new RoutixDialogs.Builder(this).setTitle(title).setMessage("Choisis un preset ou saisis librement une couleur hexadécimale (#RRGGBB).").setView(panel).setNegativeButton(getString(R.string.action_cancel),null).setPositiveButton("Appliquer",(d,w)->{try{String raw=hex.getText().toString().trim();if(!raw.startsWith("#"))raw="#"+raw;int color=Color.parseColor(raw);SharedPreferences.Editor editor=prefs.edit().putInt(key,color);if("ui_accent_color".equals(key))editor.putBoolean("ui_dynamic_color",false);editor.apply();if(changed!=null)changed.run();showTab("settings",false);}catch(Exception e){toast("Couleur invalide");}}).show();
     }
     private void animateCard(View v,int index){if(v==null||!RoutixTheme.motion(prefs))return;v.setAlpha(0);v.setTranslationY(dp(16));v.setScaleX(.985f);v.setScaleY(.985f);v.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(animDuration()).setStartDelay(Math.min(260,index*35L)).start();}
     private void successPulse(View v){if(v==null||!RoutixTheme.motion(prefs))return;v.animate().scaleX(1.035f).scaleY(1.035f).setDuration(Math.max(80,animDuration()/3)).withEndAction(()->v.animate().scaleX(1).scaleY(1).setDuration(Math.max(100,animDuration()/2)).start()).start();}
@@ -706,7 +732,7 @@ public class RoutixActivity extends AppCompatActivity {
         state.setThumbTintList(android.content.res.ColorStateList.valueOf(theme.light()?Color.WHITE:theme.text));
         state.setTrackTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{accent,theme.overlay0}));
         row.addView(state,new LinearLayout.LayoutParams(dp(58),dp(48)));
-        state.setOnCheckedChangeListener((button,on)->{prefs.edit().putBoolean(key,on).apply();if(changed!=null)changed.run();});
+        state.setOnCheckedChangeListener((button,on)->{prefs.edit().putBoolean(key,on).apply();if(changed!=null)changed.run();if("ui_dynamic_color".equals(key))showTab("settings",false);});
         row.setOnClickListener(v->state.setChecked(!state.isChecked()));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);row.setLayoutParams(lp);return row;
     }
@@ -862,7 +888,7 @@ public class RoutixActivity extends AppCompatActivity {
     private void resumeGuidanceHere(){if(tracker==null||!tracker.reposition()){toast(getString(R.string.navigation_weak_gps));return;}guidanceCameraFollow=true;recenter();toast(getString(R.string.navigation_follow_resume));}
     private void stopGuidance(){clearApproach();finishSummaryShown=false;if(tracker!=null)tracker.stopGuidance();remainingLine.setPoints(new ArrayList<>());aheadLine.setPoints(new ArrayList<>());routeArrows.setPoints(new ArrayList<>());if(modern!=null){modern.setRoute(new ArrayList<>());modern.setAheadRoute(new ArrayList<>());modern.setEvents(Collections.emptyList());}showTab("map",true);}
     private void followCamera(Location l,float actionDistance){if(l==null)return;if(modern!=null)modern.update(l,guiding,actionDistance);if(offline&&guidanceCameraFollow){long now=android.os.SystemClock.elapsedRealtime();boolean moving=l.hasSpeed()&&l.getSpeed()>.8f;long throttle=Math.max(prefs.getInt("map_refresh_ms",350),prefs.getBoolean("battery_saver",true)?(moving?900:3500):500);if(now-lastOfflineCameraMs>=throttle){lastOfflineCameraMs=now;if(RoutixTheme.motion(prefs))map.getController().animateTo(new GeoPoint(l.getLatitude(),l.getLongitude()));else map.getController().setCenter(new GeoPoint(l.getLatitude(),l.getLongitude()));double z=prefs.getBoolean("map_auto_zoom",true)?(actionDistance<55?19:actionDistance<150?18.5:actionDistance<350?18:17.4):prefs.getInt("map_fixed_zoom",17);map.getController().setZoom(z);if(headingUp&&l.hasBearing()&&moving)map.setMapOrientation((float)MapStyles.smoothBearing(map.getMapOrientation(),360-l.getBearing()));}}}
-    public void onLocationChanged(@NonNull Location l){lastLocation=l;if(headerSpeed!=null)headerSpeed.update(l);RoadRestrictionProvider.Snapshot rs=roadRestrictions.snapshot(l.getLatitude(),l.getLongitude());if(modern!=null)modern.setBridges(rs.bridges);if(guiding)updateRouteGuidance(l);else if(modern!=null)modern.update(l,false);if(offline){if(offlinePosition==null){offlinePosition=new org.osmdroid.views.overlay.Marker(map);offlinePosition.setIcon(new android.graphics.drawable.BitmapDrawable(getResources(),createPositionIcon(prefs.getString("position_icon","Camion"))));offlinePosition.setAnchor(.5f,.5f);map.getOverlays().add(offlinePosition);}offlinePosition.setPosition(new GeoPoint(l.getLatitude(),l.getLongitude()));map.invalidate();}}
+    public void onLocationChanged(@NonNull Location l){lastLocation=l;if(headerSpeed!=null&&"map".equals(selectedTab))headerSpeed.update(l);if("map".equals(selectedTab)&&!offline&&modern!=null){RoadRestrictionProvider.Snapshot rs=roadRestrictions.snapshot(l.getLatitude(),l.getLongitude());modern.setBridges(rs.bridges);}if(guiding)updateRouteGuidance(l);else if(modern!=null)modern.update(l,false);if(offline){if(offlinePosition==null){offlinePosition=new org.osmdroid.views.overlay.Marker(map);offlinePosition.setIcon(new android.graphics.drawable.BitmapDrawable(getResources(),createPositionIcon(prefs.getString("position_icon","Camion"))));offlinePosition.setAnchor(.5f,.5f);map.getOverlays().add(offlinePosition);}offlinePosition.setPosition(new GeoPoint(l.getLatitude(),l.getLongitude()));map.invalidate();}}
     private org.osmdroid.views.overlay.Marker offlinePosition;
     private void ensureLocation(){if(ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)ActivityCompat.requestPermissions(this,new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION_PERMISSION);else{ensureNotificationPermission();if(tracker!=null&&visible)tracker.observe(this::syncTracking);}}
     private void ensureNotificationPermission(){if(android.os.Build.VERSION.SDK_INT<33||ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED||prefs.getBoolean("notification_permission_prompted",false))return;prefs.edit().putBoolean("notification_permission_prompted",true).apply();ActivityCompat.requestPermissions(this,new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_PERMISSION);}
@@ -909,9 +935,9 @@ public class RoutixActivity extends AppCompatActivity {
     private void setLiveMetric(TextView target,String value,String label,int size){
         String combined=value+"\n"+label;if(combined.contentEquals(target.getText()))return;
         android.text.SpannableString span=new android.text.SpannableString(combined);
-        span.setSpan(new android.text.style.AbsoluteSizeSpan(Math.round(RoutixTheme.textSize(prefs,size)),true),0,value.length(),0);
-        span.setSpan(new android.text.style.AbsoluteSizeSpan(Math.round(RoutixTheme.textSize(prefs,11)),true),value.length()+1,combined.length(),0);
-        span.setSpan(new android.text.style.ForegroundColorSpan(MUTED),value.length()+1,combined.length(),0);
+        span.setSpan(new android.text.style.AbsoluteSizeSpan(Math.round(RoutixTheme.textSize(prefs,size)),true),0,value.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        span.setSpan(new android.text.style.AbsoluteSizeSpan(Math.round(RoutixTheme.textSize(prefs,11)),true),value.length()+1,combined.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        span.setSpan(new android.text.style.ForegroundColorSpan(MUTED),value.length()+1,combined.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         target.setText(span);target.setContentDescription(value+" "+label);
     }
     private LinearLayout page(String title,String sub){
@@ -992,7 +1018,7 @@ public class RoutixActivity extends AppCompatActivity {
         }
         super.onBackPressed();
     }
-    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("workspace",selectedTab);if(detailFile!=null)out.putString("detail_file",detailFile.getName());if(modern!=null)modern.onSaveInstanceState(out);}
+    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("workspace",selectedTab);out.putString("settings_category",settingsCategory);if(detailFile!=null)out.putString("detail_file",detailFile.getName());if(modern!=null)modern.onSaveInstanceState(out);}
     @Override public void onLowMemory(){super.onLowMemory();if(modern!=null)modern.onLowMemory();if(map!=null)map.getTileProvider().clearTileCache();}
     @Override protected void onDestroy(){guidanceSession++;if(modern!=null)modern.onDestroy();if(map!=null)map.onDetach();super.onDestroy();}
 }

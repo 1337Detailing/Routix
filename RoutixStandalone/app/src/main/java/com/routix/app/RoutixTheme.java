@@ -59,6 +59,11 @@ final class RoutixTheme {
         String mode=p.getString("ui_theme_mode","auto");
         boolean light="light".equals(mode)||("auto".equals(mode)&&(android.content.res.Resources.getSystem().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)!=android.content.res.Configuration.UI_MODE_NIGHT_YES);
         Integer custom=p.contains("ui_accent_color")?p.getInt("ui_accent_color",SAND):null;
+        if(p.getBoolean("ui_dynamic_color",false)&&android.os.Build.VERSION.SDK_INT>=31){
+            android.content.res.Resources resources=android.content.res.Resources.getSystem();
+            int id=resources.getIdentifier(light?"system_accent1_600":"system_accent1_200","color","android");
+            if(id!=0)try{custom=resources.getColor(id,null);}catch(android.content.res.Resources.NotFoundException ignored){}
+        }
         return new Tokens(light,"amoled".equals(mode),custom);
     }
     static Tokens darkMap(){return new Tokens(false);}
