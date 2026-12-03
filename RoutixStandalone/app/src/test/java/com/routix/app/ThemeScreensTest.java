@@ -48,7 +48,7 @@ public class ThemeScreensTest {
     }
     @Test public void permissionsScreenRendersInLightAndDark()throws Exception{
         SharedPreferences prefs=RuntimeEnvironment.getApplication().getSharedPreferences("routix",0);
-        for(String flavor:new String[]{"light","dark","amoled"}){prefs.edit().clear().putString("ui_theme_mode",flavor).commit();try(ActivityController<OnboardingActivity> c=Robolectric.buildActivity(OnboardingActivity.class).create()){render(c.get().findViewById(android.R.id.content),flavor+"-permissions");}}
+        for(String flavor:new String[]{"light","dark","amoled"}){prefs.edit().clear().putString("ui_theme_mode",flavor).putBoolean("animations",false).commit();try(ActivityController<OnboardingActivity> c=Robolectric.buildActivity(OnboardingActivity.class).create()){render(c.get().findViewById(android.R.id.content),flavor+"-permissions");}}
         prefs.edit().clear().commit();
     }
 }

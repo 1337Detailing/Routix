@@ -186,9 +186,10 @@ public class RoutixActivity extends AppCompatActivity {
         }
     }
     private View mapCard(){
-        LinearLayout floating=column();
+        boolean wide=guiding&&getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        LinearLayout floating=wide?linear():column();floating.setGravity(Gravity.BOTTOM);
         View controls=buildMapControls();LinearLayout.LayoutParams ctl=new LinearLayout.LayoutParams(-2,dp(48));
-        ctl.gravity=Gravity.END;ctl.bottomMargin=dp(8);floating.addView(controls,ctl);
+        ctl.gravity=Gravity.END;ctl.bottomMargin=dp(8);if(!wide)floating.addView(controls,ctl);
         LinearLayout card=column();card.setPadding(dp(12),dp(10),dp(12),dp(10));card.setBackground(surface(SURFACE,28));card.setElevation(dp(4));
         if(!guiding){
             LinearLayout launch=linear();launch.setGravity(Gravity.CENTER_VERTICAL);
@@ -203,21 +204,20 @@ public class RoutixActivity extends AppCompatActivity {
         String routeName=guidingRoute!=null&&guidingRoute.file!=null?store.displayName(guidingRoute.file):"Guidage";
         TextView name=text(routeName,12,Typeface.BOLD,MUTED);name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.addView(name,new LinearLayout.LayoutParams(0,-2,1));
-        TextView active=text("EN ROUTE",10,Typeface.BOLD,theme.readable(accent));active.setLetterSpacing(.08f);title.addView(active);card.addView(title);
+        guideProgress=text("EN ROUTE",10,Typeface.BOLD,theme.readable(accent));guideProgress.setGravity(Gravity.END);guideProgress.setMaxLines(2);title.addView(guideProgress,new LinearLayout.LayoutParams(-2,-2));card.addView(title);
         guideCue=text("GPS en attente…",prefs.getInt("guide_text_size",24),Typeface.BOLD,TEXT);
-        guideCue.setMaxLines(3);guideCue.setPadding(0,dp(8),0,dp(8));card.addView(guideCue,new LinearLayout.LayoutParams(-1,-2));
+        guideCue.setMaxLines(wide?2:3);guideCue.setPadding(0,dp(8),0,dp(8));card.addView(guideCue,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout essential=linear();essential.setGravity(Gravity.CENTER_VERTICAL);
         guideDistance=compactMetric("—",getString(R.string.metric_remaining));essential.addView(guideDistance,new LinearLayout.LayoutParams(0,dp(48),1));
         TextView follow=actionIcon("locate",getString(R.string.route_follow),()->{guidanceCameraFollow=true;recenter();});addBeside(essential,follow,dp(48),dp(48),5);
         TextView stop=pill(getString(R.string.route_stop),RED);stop.setOnClickListener(v->stopGuidance());addBeside(essential,stop,dp(72),dp(48),5);
         TextView more=actionIcon("menu","Actions de guidage",null);
         addBeside(essential,more,dp(48),dp(48),5);card.addView(essential);
-        LinearLayout secondary=linear();secondary.setGravity(Gravity.CENTER_VERTICAL);secondary.setPadding(0,dp(8),0,0);secondary.setVisibility(View.GONE);
-        guideProgress=compactMetric("—",getString(R.string.metric_covered));secondary.addView(guideProgress,new LinearLayout.LayoutParams(0,dp(48),1));
-        TextView resume=pill(getString(R.string.route_resume_here),SURFACE2);resume.setOnClickListener(v->resumeGuidanceHere());addBeside(secondary,resume,0,dp(48),8,1);
-        card.addView(secondary);
-        more.setOnClickListener(v->{press(v);new RoutixDialogs.Builder(this).setTitle("Actions de guidage").setItems(new String[]{"Progression","Reprendre ici","Repère : marche arrière","Repère : deux côtés"},(d,w)->{if(w==0){secondary.setVisibility(secondary.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);}else if(w==1)resumeGuidanceHere();else if(w==2)addGuidanceFlag("REVERSE","Marche arrière");else addGuidanceFlag("TWO_SIDES","2 côtés");}).show();});
-        floating.addView(card);return floating;
+        more.setOnClickListener(v->{press(v);new RoutixDialogs.Builder(this).setTitle("Actions de guidage")
+            .setItems(new String[]{"Reprendre ici","Repère : marche arrière","Repère : deux côtés"},(d,w)->{
+                if(w==0)resumeGuidanceHere();else if(w==1)addGuidanceFlag("REVERSE","Marche arrière");else addGuidanceFlag("TWO_SIDES","2 côtés");}).show();});
+        if(wide){floating.addView(card,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams side=new LinearLayout.LayoutParams(-2,dp(48));side.leftMargin=dp(8);floating.addView(controls,side);}
+        else floating.addView(card);return floating;
     }
     
 
@@ -750,10 +750,11 @@ public class RoutixActivity extends AppCompatActivity {
 
     private void startGuidance(RouteStore.Summary selected){
         if(selected==null||selected.file==null||tracker==null||!tracker.ready){toast(getString(R.string.navigation_route_missing));return;}
+        if(tracker.recording||tracker.guidance!=null){toast("Termine la session en cours avant de démarrer une autre tournée.");return;}
         RouteStore.Summary fresh=store.parse(selected.file);
         if(fresh.points.size()<2){toast(getString(R.string.navigation_invalid_route));return;}
         clearApproach();finishSummaryShown=false;nextActionDistance=Float.MAX_VALUE;
-        tracker.beginGuidance(fresh);guidingCameraStart();showTab("map",true);drawRemaining(tracker.guidanceState);recenter();
+        tracker.beginGuidance(fresh);if(tracker.guidance==null){toast("Impossible de démarrer le guidage. Vérifie le GPS.");return;}guidingCameraStart();showTab("map",true);drawRemaining(tracker.guidanceState);recenter();
         if(prefs.getBoolean("guide_to_start",true))requestApproachIfNeeded(fresh,tracker.location!=null?tracker.location:lastLocation);
     }
     private void guidingCameraStart(){guidanceCameraFollow=true;headingUp=prefs.getBoolean("default_heading_up",true);if(modern!=null)modern.heading(headingUp);if(offline&&!headingUp)map.setMapOrientation(0);}
@@ -771,7 +772,7 @@ public class RoutixActivity extends AppCompatActivity {
             RouteStore.Summary current=tracker.route;if(current.file==null||!routeName.equals(current.file.getName())||current.points.isEmpty())return;
             RouteStore.Point currentFirst=current.points.get(0);
             if(result==null||!result.usable()||!result.matchesTarget(currentFirst)){DiagnosticLog.info("approach callback rejected: route/target changed");approachingStart=false;clearApproach();return;}
-            approachRoute=result;approachIndex=0;updateApproach(lastLocation!=null?lastLocation:frozen);toast(result.roadRouted?"Trajet vers le départ prêt":"Réseau indisponible : direction directe");
+            approachRoute=result;approachIndex=0;updateApproach(lastLocation!=null?lastLocation:frozen);toast(result.roadRouted?"Trajet vers le départ prêt":"Itinéraire indisponible : distance à vol d’oiseau uniquement");
         }));
     }
     private void maybeStartPendingApproach(Location l){
@@ -790,7 +791,7 @@ public class RoutixActivity extends AppCompatActivity {
         GuidanceEngine.Maneuver maneuver=guidance==null?null:guidance.nextManeuver(state);
         if(approachingStart){
             nextActionDistance=(float)distanceToApproachEnd(l);if(guideDistance!=null)guideDistance.setText(formatDistance(nextActionDistance)+"\nDÉPART");if(guideProgress!=null)guideProgress.setText("→\nAPPROCHE");
-            if(guideCue!=null)guideCue.setText("↑  Rejoignez le départ\n"+formatDistance(nextActionDistance));
+            if(guideCue!=null)guideCue.setText(approachRoute!=null&&!approachRoute.roadRouted?"Départ à vol d’oiseau\n"+formatDistance(nextActionDistance):"↑  Rejoignez le départ\n"+formatDistance(nextActionDistance));
         }else{
             if(guideDistance!=null)guideDistance.setText(formatDistance(state.remainingM)+"\nRESTANT");int coverage=tracker.guidanceCoverage==null?state.progressPercent:tracker.guidanceCoverage.percent();int missed=tracker.guidanceCoverage==null?0:tracker.guidanceCoverage.missedCountBefore(state.nearestIndex);if(guideProgress!=null)guideProgress.setText(coverage+" %\nCOUVERT"+(missed>0?" • "+missed+" À REVOIR":""));
             nextActionDistance=maneuver==null?Float.MAX_VALUE:maneuver.distanceM;
@@ -861,7 +862,7 @@ public class RoutixActivity extends AppCompatActivity {
     }
 
     private void drawRemaining(GuidanceEngine.State state){if(!guiding||guidingRoute==null||!"map".equals(selectedTab))return;boolean erase=prefs.getBoolean("erase_passed",true);int start=!erase||state==null?0:Math.max(0,Math.min(guidingRoute.points.size()-2,state.nearestIndex));int from=start+(erase&&state!=null?1:0);List<GeoPoint> pts=new ArrayList<>();if(state!=null&&erase&&Double.isFinite(state.position.lat)&&Double.isFinite(state.position.lon))pts.add(new GeoPoint(state.position.lat,state.position.lon));int available=Math.max(0,guidingRoute.points.size()-from),slots=Math.max(2,MAX_DISPLAY_ROUTE_POINTS-pts.size()),stride=Math.max(1,(int)Math.ceil(available/(double)slots));for(int i=from;i<guidingRoute.points.size();i+=stride){RouteStore.Point p=guidingRoute.points.get(i);pts.add(new GeoPoint(p.lat,p.lon));}if(from<guidingRoute.points.size()){RouteStore.Point last=guidingRoute.points.get(guidingRoute.points.size()-1);if(pts.isEmpty()||pts.get(pts.size()-1).getLatitude()!=last.lat||pts.get(pts.size()-1).getLongitude()!=last.lon)pts.add(new GeoPoint(last.lat,last.lon));}if(modern!=null){modern.setRoute(pts);modern.setEvents(guidingRoute.events);}remainingLine.setPoints(offline?pts:Collections.emptyList());remainingLine.getOutlinePaint().setColor(guidanceColor());remainingLine.getOutlinePaint().setStrokeWidth(dp(prefs.getInt("route_width",10)));String traceStyle=prefs.getString("guidance_trace_style","arrows");remainingLine.getOutlinePaint().setPathEffect("dashed".equals(traceStyle)?new android.graphics.DashPathEffect(new float[]{dp(14),dp(10)},0):null);if(offline&&"arrows".equals(traceStyle))routeArrows.setPoints(pts);else routeArrows.setPoints(new ArrayList<>());List<GeoPoint> ahead=firstMeters(pts,50);aheadLine.setPoints(offline?ahead:Collections.emptyList());aheadLine.getOutlinePaint().setColor(aheadColor());aheadLine.getOutlinePaint().setStrokeWidth(dp(prefs.getInt("route_width",10)+2));aheadLine.getOutlinePaint().setPathEffect(null);if(modern!=null)modern.setAheadRoute(ahead);map.invalidate();}
-    private void updateApproach(Location l){if(!approachingStart||approachRoute==null||!approachRoute.usable())return;approachIndex=DepartureNavigation.advanceIndex(approachRoute.points,approachIndex,l);List<GeoPoint> pts=DepartureNavigation.remaining(approachRoute,approachIndex,l);
+    private void updateApproach(Location l){if(!approachingStart||approachRoute==null||!approachRoute.usable())return;approachIndex=DepartureNavigation.advanceIndex(approachRoute.points,approachIndex,l);List<GeoPoint> pts=approachRoute.roadRouted?DepartureNavigation.remaining(approachRoute,approachIndex,l):Collections.emptyList();
         if(modern!=null)modern.setApproach(pts);approachLine.setPoints(offline?pts:Collections.emptyList());approachLine.getOutlinePaint().setColor(TEAL);approachLine.getOutlinePaint().setStrokeWidth(dp(8));if(offline)approachArrows.setPoints(pts);else approachArrows.setPoints(Collections.emptyList());map.invalidate();}
     private double distanceToApproachEnd(Location l){if(l==null||guidingRoute==null||guidingRoute.points.isEmpty())return 0;RouteStore.Point first=guidingRoute.points.get(0);float[] d=new float[1];Location.distanceBetween(l.getLatitude(),l.getLongitude(),first.lat,first.lon,d);return d[0];}
     private void clearApproach(){approachGeneration++;approachRoute=null;approachIndex=0;approachingStart=false;approachPending=false;approachRouteName=null;approachLine.setPoints(Collections.emptyList());approachArrows.setPoints(Collections.emptyList());if(modern!=null)modern.setApproach(Collections.emptyList());map.invalidate();}
@@ -871,15 +872,20 @@ public class RoutixActivity extends AppCompatActivity {
         if(tracker==null||guidingRoute==null||isFinishing())return;
         long end=System.currentTimeMillis(),start=tracker.guidanceStartedAt>0?tracker.guidanceStartedAt:end;long duration=Math.max(0,end-start);
         double travelled=tracker.guidanceTravelDistance;int reverse=0,two=0;for(RouteStore.Event e:guidingRoute.events){if("REVERSE".equals(e.type))reverse++;else if("TWO_SIDES".equals(e.type))two++;}new SessionStatsStore(prefs).add(new SessionStatsStore.Entry(start,end,duration,travelled,0,tracker.guidanceReverseAdded,tracker.guidanceTwoSidesAdded,store.displayName(guidingRoute.file)));
-        LinearLayout panel=linear();panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(20),dp(20),dp(20),dp(12));panel.setBackground(surface(SURFACE,28));
-        panel.addView(text(getString(R.string.navigation_finish),27,Typeface.BOLD,TEXT));TextView sub=text(formatClock(start)+" → "+formatClock(end),12,Typeface.NORMAL,MUTED);sub.setPadding(0,dp(4),0,dp(14));panel.addView(sub);
-        RoutePreviewView preview=new RoutePreviewView(this);preview.setPoints(guidingRoute.points);panel.addView(preview,new LinearLayout.LayoutParams(-1,dp(135)));
-        LinearLayout stats=linear();stats.setPadding(0,dp(12),0,dp(8));stats.addView(summaryStat("DURÉE",formatDuration(duration)),new LinearLayout.LayoutParams(0,-2,1));stats.addView(summaryStat("PARCOURUE",formatDistance(travelled)),new LinearLayout.LayoutParams(0,-2,1));stats.addView(summaryStat("REPÈRES",String.valueOf(reverse+two)),new LinearLayout.LayoutParams(0,-2,1));panel.addView(stats);
-        double avg=duration>0?travelled*3600d/duration:0;panel.addView(bigMetric(String.format(Locale.getDefault(),"%.1f km/h",avg),"Vitesse moyenne",TEAL),new LinearLayout.LayoutParams(-1,dp(84)));
-        panel.addView(infoCard(getString(R.string.navigation_markers_added),"Marche arrière : "+reverse+"   •   2 côtés : "+two));
+        RouteStore.Summary completed=guidingRoute;
+        LinearLayout panel=column();panel.setPadding(dp(20),dp(20),dp(20),dp(12));panel.setBackground(surface(SURFACE,28));
+        TextView eyebrow=text("ROUTIX  /  SESSION",11,Typeface.BOLD,theme.readable(accent));eyebrow.setLetterSpacing(.14f);panel.addView(eyebrow);
+        TextView title=text(getString(R.string.navigation_finish),30,Typeface.BOLD,TEXT);addSpaced(panel,title,-2,8);
+        TextView sub=text(store.displayName(completed.file)+" · "+formatClock(start)+" → "+formatClock(end),13,Typeface.NORMAL,MUTED);addSpaced(panel,sub,-2,5);
+        RoutePreviewView preview=new RoutePreviewView(this);preview.setPoints(completed.points);preview.setBackground(surface(SURFACE2,22));preview.setClipToOutline(true);addSpaced(panel,preview,150,14);
+        TextView distance=text("",38,Typeface.BOLD,TEXT);setLiveMetric(distance,formatDistance(travelled),"Distance parcourue",38);addSpaced(panel,distance,-2,12);
+        LinearLayout stats=linear();stats.addView(liveMetric(formatDuration(duration),"Durée"),new LinearLayout.LayoutParams(0,dp(68),1));
+        double avg=duration>0?travelled*3600d/duration:0;addBeside(stats,liveMetric(String.format(Locale.getDefault(),"%.1f km/h",avg),"Vitesse moyenne"),0,dp(68),8,1);addSpaced(panel,stats,-2,12);
+        panel.addView(section("Repères de terrain"));panel.addView(infoCard("Ajoutés pendant le guidage","Marche arrière : "+tracker.guidanceReverseAdded+" · Deux côtés : "+tracker.guidanceTwoSidesAdded));
+        panel.addView(infoCard("Repères du parcours","Marche arrière : "+reverse+" · Deux côtés : "+two));
         AlertDialog dialog=new RoutixDialogs.Builder(this).setView(scrollPanel(panel)).setCancelable(false)
-                .setNegativeButton(getString(R.string.navigation_detail),(d,w)->PrintablePlan.open(this,guidingRoute,store.displayName(guidingRoute.file)))
-                .setNeutralButton(getString(R.string.navigation_share_gpx),(d,w)->share(guidingRoute.file))
+                .setNegativeButton(getString(R.string.navigation_detail),(d,w)->PrintablePlan.open(this,completed,store.displayName(completed.file)))
+                .setNeutralButton(getString(R.string.navigation_share_gpx),(d,w)->share(completed.file))
                 .setPositiveButton(getString(R.string.navigation_save_exit),(d,w)->{stopGuidance();showTab("routes",true);}).create();
         dialog.show();RoutixDialogs.style(dialog,this);successPulse(panel);Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawable(surface(BG,22));w.setDimAmount(.62f);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);}
     }
