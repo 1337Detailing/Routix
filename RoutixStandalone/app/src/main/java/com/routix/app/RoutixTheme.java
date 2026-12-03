@@ -76,6 +76,21 @@ final class RoutixTheme {
             d.setStroke(Math.max(1,Math.round(density)),t.surface1);
         return d;
     }
+    static int radius(SharedPreferences p,float requested){
+        if(requested>=90)return 99;
+        int level=p.getInt("ui_corner_level",1);
+        int base=requested<=16?CORNER:CORNER_LARGE;
+        return level==0?Math.max(8,base-12):level==2?base+8:base;
+    }
+    static float textSize(SharedPreferences p,float requested){
+        return Math.max(12f,requested)*Math.max(90,Math.min(130,p.getInt("ui_text_scale",100)))/100f;
+    }
+    static android.graphics.Typeface typeface(SharedPreferences p,int style){
+        String family=p.getString("ui_font","sans-serif");
+        if("sans-serif".equals(family)&&style==android.graphics.Typeface.BOLD)
+            return android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL);
+        return android.graphics.Typeface.create(family,style);
+    }
     static boolean motion(SharedPreferences p){
         return p.getBoolean("animations",true)&&android.animation.ValueAnimator.areAnimatorsEnabled();
     }
