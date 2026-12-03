@@ -46,7 +46,6 @@ final class RoutixTheme {
             success=green;error=red;warning=peach;info=blue;navigation=accent;
         }
         int readable(int color) {
-            if (color==Color.BLACK) return color; // Ink reserved for filled controls.
             return ColorUtils.calculateContrast(color,base)>=4.5 &&
                 ColorUtils.calculateContrast(color,mantle)>=4.5?color:text;
         }
