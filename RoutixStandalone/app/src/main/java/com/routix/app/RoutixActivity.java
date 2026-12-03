@@ -160,7 +160,7 @@ public class RoutixActivity extends AppCompatActivity {
         LinearLayout floating=new LinearLayout(this);floating.setOrientation(LinearLayout.VERTICAL);View floatingControls=buildMapControls();LinearLayout.LayoutParams controlLayout=new LinearLayout.LayoutParams(-2,dp(52));controlLayout.gravity=Gravity.END;controlLayout.bottomMargin=dp(guiding?6:10);floating.addView(floatingControls,controlLayout);
         if(!guiding)return floating;
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(8),dp(7),dp(8),dp(7));card.setBackground(surface(SURFACE,22));card.setElevation(dp(2));
-        guideCue=text("GPS en attente…",24,Typeface.BOLD,TEXT);guideCue.setMaxLines(3);guideCue.setGravity(Gravity.CENTER_VERTICAL);guideCue.setPadding(dp(16),dp(12),dp(16),dp(12));guideCue.setMinHeight(dp(76));guideCue.setBackground(surface(SURFACE2,24));card.addView(guideCue,new LinearLayout.LayoutParams(-1,-2));
+        guideCue=text("GPS en attente…",prefs.getInt("guide_text_size",24),Typeface.BOLD,TEXT);guideCue.setMaxLines(3);guideCue.setGravity(Gravity.CENTER_VERTICAL);guideCue.setPadding(dp(16),dp(12),dp(16),dp(12));guideCue.setMinHeight(dp(76));guideCue.setBackground(surface(SURFACE2,24));card.addView(guideCue,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout essential=new LinearLayout(this);essential.setGravity(Gravity.CENTER_VERTICAL);essential.setPadding(0,dp(5),0,0);
         guideDistance=compactMetric("—",getString(R.string.metric_remaining));essential.addView(guideDistance,new LinearLayout.LayoutParams(0,dp(48),1));
         TextView follow=pill(getString(R.string.route_follow),SURFACE2);follow.setMinHeight(0);follow.setOnClickListener(v->{press(v);guidanceCameraFollow=true;recenter();});LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(0,dp(48),1);fp.leftMargin=dp(5);essential.addView(follow,fp);
@@ -406,17 +406,29 @@ public class RoutixActivity extends AppCompatActivity {
         p.addView(stringChoiceRow(getString(R.string.setting_map_background),"map_appearance",new String[]{"theme","light","dark"},new String[]{getString(R.string.map_theme_auto),getString(R.string.map_theme_light),getString(R.string.map_theme_dark)},"theme",this::applyMapStyle));
         p.addView(toggleRow(getString(R.string.setting_night_mode),getString(R.string.setting_night_summary),"auto_night",false,this::applyMapStyle));
         p.addView(stringChoiceRow(getString(R.string.setting_position_icon),"position_icon",new String[]{"Camion","Voiture","Flèche","Point"},new String[]{getString(R.string.position_truck),getString(R.string.position_car),getString(R.string.position_arrow),getString(R.string.position_dot)},"Camion",()->{if(modern!=null){modern.onPause();modern.onStop();modern.onDestroy();modern=null;createModernMap();modern.onResume();}}));
+        p.addView(choiceRow("Épaisseur du tracé","route_width",new int[]{6,10,14,18},new String[]{"Fin","Normal","Épais","Très épais"},10,()->{redrawGuidance();drawRecordingTrace();if(modern!=null)modern.refreshStyle();}));
+        p.addView(choiceRow("Taille du marqueur (carte en ligne)","map_marker_size",new int[]{60,80,100,120},new String[]{"Petit","Normal","Grand","Très grand"},80,()->{if(modern!=null)modern.refreshStyle();}));
+        p.addView(toggleRow("Zoom automatique","Adapter le zoom à la prochaine instruction","map_auto_zoom",true,this::recenterIfLocated));
+        p.addView(choiceRow("Zoom fixe","map_fixed_zoom",new int[]{15,16,17,18,19},new String[]{"15","16","17","18","19"},17,this::recenterIfLocated));
+        p.addView(toggleRow("Vue inclinée (carte en ligne)","Perspective durant le guidage","map_tilt",true,this::recenterIfLocated));
         menu(p,"Cartes hors ligne","",this::offlineMenu);
+        menu(p,"Réinitialiser la carte","",()->resetSettingsSection("recording_color","guidance_color","ahead_color","guidance_trace_style","marker_color","map_appearance","auto_night","route_width","map_marker_size","map_auto_zoom","map_fixed_zoom","map_tilt"));
         p.addView(section("Guidage"));
         p.addView(toggleRow("Cap en haut","Mode de suivi par défaut","default_heading_up",true,()->{headingUp=prefs.getBoolean("default_heading_up",true);if(modern!=null)modern.heading(headingUp);if(offline&&!headingUp)map.setMapOrientation(0);}));
         p.addView(toggleRow(getString(R.string.setting_guide_departure),getString(R.string.setting_guide_departure_summary),"guide_to_start",true,()->{}));
         p.addView(choiceRow(getString(R.string.setting_offroute),"offroute_m",new int[]{25,35,45,60,80},new String[]{"25 m","35 m","45 m","60 m","80 m"},45,()->{}));
+        p.addView(toggleRow("Vitesse","Afficher le compteur GPS","show_speed",true,this::applyRuntimePrefs));
+        p.addView(choiceRow("Taille des instructions","guide_text_size",new int[]{18,24,30},new String[]{"Compacte","Normale","Grande"},24,()->{}));
+        menu(p,"Réinitialiser le guidage","",()->resetSettingsSection("default_heading_up","guide_to_start","offroute_m","show_speed","guide_text_size"));
         p.addView(section("Voix et sons"));
         p.addView(toggleRow("Vibrations","Retour tactile","haptics",true,()->{}));
         p.addView(toggleRow(getString(R.string.setting_voice_markers),getString(R.string.setting_voice_summary),"voice_markers",true,()->{}));
+        menu(p,"Réinitialiser voix et sons","",()->resetSettingsSection("haptics","voice_markers"));
         p.addView(section("Batterie et performance"));
         p.addView(toggleRow(getString(R.string.setting_battery_saver),getString(R.string.setting_battery_summary),"battery_saver",true,this::applyRuntimePrefs));
         p.addView(toggleRow(getString(R.string.setting_keep_screen),getString(R.string.setting_keep_screen_summary),"keep_screen",false,this::applyRuntimePrefs));
+        p.addView(choiceRow("Rafraîchissement de carte","map_refresh_ms",new int[]{350,700,1400,2500},new String[]{"Fluide","Équilibré","Économique","Minimal"},350,()->{}));
+        menu(p,"Réinitialiser batterie et performance","",()->resetSettingsSection("battery_saver","keep_screen","map_refresh_ms"));
         p.addView(section("Animations et GPS"));
         LinearLayout extra=new LinearLayout(this);extra.setOrientation(LinearLayout.VERTICAL);extra.setVisibility(View.VISIBLE);
         extra.addView(toggleRow(getString(R.string.setting_animations),getString(R.string.setting_animations_summary),"animations",true,()->{}));
@@ -424,6 +436,7 @@ public class RoutixActivity extends AppCompatActivity {
         extra.addView(toggleRow(getString(R.string.setting_rich_animations),getString(R.string.setting_rich_animations_summary),"rich_animations",true,()->{}));
         extra.addView(choiceRow(getString(R.string.setting_gps_accuracy),"record_accuracy",new int[]{20,30,45,60},new String[]{"20 m","30 m","45 m","60 m"},45,()->{}));
         extra.addView(toggleRow(getString(R.string.setting_optimize_import),getString(R.string.setting_optimize_import_summary),"gpx_match_roads",false,()->{}));
+        menu(extra,"Réinitialiser animations et GPS","",()->resetSettingsSection("animations","anim_speed","rich_animations","record_accuracy","gpx_match_roads"));
         menu(extra,getString(R.string.menu_background_gps),"",this::openBackgroundGpsSettings);
          menu(extra,getString(R.string.menu_battery),"",this::openBatterySettings);
          menu(extra,getString(R.string.menu_diagnostics),"",this::exportDiagnostics);p.addView(extra);
@@ -446,6 +459,14 @@ public class RoutixActivity extends AppCompatActivity {
             public void afterTextChanged(Editable v){}
         });
         sv.addView(p);return sv;}
+    private void resetSettingsSection(String... keys){
+        SharedPreferences.Editor edit=prefs.edit();for(String key:keys)edit.remove(key);edit.apply();
+        headingUp=prefs.getBoolean("default_heading_up",true);
+        if(modern!=null)modern.heading(headingUp);
+        if(offline&&!headingUp)map.setMapOrientation(0);
+        applyRuntimePrefs();applyMapStyle();showTab("settings",false);
+    }
+    private void recenterIfLocated(){if(lastLocation!=null)recenter();}
     private boolean matchesSetting(View view,String query){
         if(query.isEmpty())return true;
         if(view instanceof TextView)return ((TextView)view).getText().toString().toLowerCase(Locale.ROOT).contains(query);
@@ -664,13 +685,13 @@ public class RoutixActivity extends AppCompatActivity {
 
     private void resumeGuidanceHere(){if(tracker==null||!tracker.reposition()){toast(getString(R.string.navigation_weak_gps));return;}guidanceCameraFollow=true;recenter();toast(getString(R.string.navigation_follow_resume));}
     private void stopGuidance(){clearApproach();finishSummaryShown=false;if(tracker!=null)tracker.stopGuidance();remainingLine.setPoints(new ArrayList<>());aheadLine.setPoints(new ArrayList<>());routeArrows.setPoints(new ArrayList<>());if(modern!=null){modern.setRoute(new ArrayList<>());modern.setAheadRoute(new ArrayList<>());modern.setEvents(Collections.emptyList());}showTab("map",true);}
-    private void followCamera(Location l,float actionDistance){if(l==null)return;if(modern!=null)modern.update(l,guiding,actionDistance);if(offline&&guidanceCameraFollow){long now=android.os.SystemClock.elapsedRealtime();boolean moving=l.hasSpeed()&&l.getSpeed()>.8f;long throttle=prefs.getBoolean("battery_saver",true)?(moving?900:3500):500;if(now-lastOfflineCameraMs>=throttle){lastOfflineCameraMs=now;map.getController().animateTo(new GeoPoint(l.getLatitude(),l.getLongitude()));double z=actionDistance<55?19:actionDistance<150?18.5:actionDistance<350?18:17.4;map.getController().setZoom(z);if(headingUp&&l.hasBearing()&&moving)map.setMapOrientation((float)MapStyles.smoothBearing(map.getMapOrientation(),360-l.getBearing()));}}}
+    private void followCamera(Location l,float actionDistance){if(l==null)return;if(modern!=null)modern.update(l,guiding,actionDistance);if(offline&&guidanceCameraFollow){long now=android.os.SystemClock.elapsedRealtime();boolean moving=l.hasSpeed()&&l.getSpeed()>.8f;long throttle=Math.max(prefs.getInt("map_refresh_ms",350),prefs.getBoolean("battery_saver",true)?(moving?900:3500):500);if(now-lastOfflineCameraMs>=throttle){lastOfflineCameraMs=now;if(RoutixTheme.motion(prefs))map.getController().animateTo(new GeoPoint(l.getLatitude(),l.getLongitude()));else map.getController().setCenter(new GeoPoint(l.getLatitude(),l.getLongitude()));double z=prefs.getBoolean("map_auto_zoom",true)?(actionDistance<55?19:actionDistance<150?18.5:actionDistance<350?18:17.4):prefs.getInt("map_fixed_zoom",17);map.getController().setZoom(z);if(headingUp&&l.hasBearing()&&moving)map.setMapOrientation((float)MapStyles.smoothBearing(map.getMapOrientation(),360-l.getBearing()));}}}
     public void onLocationChanged(@NonNull Location l){lastLocation=l;if(headerSpeed!=null)headerSpeed.update(l);RoadRestrictionProvider.Snapshot rs=roadRestrictions.snapshot(l.getLatitude(),l.getLongitude());if(modern!=null)modern.setBridges(rs.bridges);if(guiding)updateRouteGuidance(l);else if(modern!=null)modern.update(l,false);if(offline){if(offlinePosition==null){offlinePosition=new org.osmdroid.views.overlay.Marker(map);offlinePosition.setIcon(new android.graphics.drawable.BitmapDrawable(getResources(),createPositionIcon(prefs.getString("position_icon","Camion"))));offlinePosition.setAnchor(.5f,.5f);map.getOverlays().add(offlinePosition);}offlinePosition.setPosition(new GeoPoint(l.getLatitude(),l.getLongitude()));map.invalidate();}}
     private org.osmdroid.views.overlay.Marker offlinePosition;
     private void ensureLocation(){if(ContextCompat.checkSelfPermission(this,Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)ActivityCompat.requestPermissions(this,new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION_PERMISSION);else{ensureNotificationPermission();if(tracker!=null&&visible)tracker.observe(this::syncTracking);}}
     private void ensureNotificationPermission(){if(android.os.Build.VERSION.SDK_INT<33||ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED||prefs.getBoolean("notification_permission_prompted",false))return;prefs.edit().putBoolean("notification_permission_prompted",true).apply();ActivityCompat.requestPermissions(this,new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_PERMISSION);}
     @Override public void onRequestPermissionsResult(int r,@NonNull String[] p,@NonNull int[] g){super.onRequestPermissionsResult(r,p,g);if(r==LOCATION_PERMISSION&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)ensureLocation();}
-    private void recenter(){guidanceCameraFollow=true;if(lastLocation==null){toast(getString(R.string.navigation_wait_gps));return;}if(modern!=null)modern.recenter(lastLocation,guiding);map.getController().animateTo(new GeoPoint(lastLocation.getLatitude(),lastLocation.getLongitude()));map.getController().setZoom(18.0);}
+    private void recenter(){guidanceCameraFollow=true;if(lastLocation==null){toast(getString(R.string.navigation_wait_gps));return;}if(modern!=null)modern.recenter(lastLocation,guiding);if(offline){GeoPoint point=new GeoPoint(lastLocation.getLatitude(),lastLocation.getLongitude());if(RoutixTheme.motion(prefs))map.getController().animateTo(point);else map.getController().setCenter(point);map.getController().setZoom(prefs.getBoolean("map_auto_zoom",true)?18.0:prefs.getInt("map_fixed_zoom",17));}}
     private final android.content.ServiceConnection connection=new android.content.ServiceConnection(){
         public void onServiceConnected(android.content.ComponentName name,android.os.IBinder binder){tracker=((TrackingService.LocalBinder)binder).service();if(visible)tracker.observe(RoutixActivity.this::syncTracking);}
         public void onServiceDisconnected(android.content.ComponentName name){tracker=null;DiagnosticLog.info("tracking service disconnected");}
