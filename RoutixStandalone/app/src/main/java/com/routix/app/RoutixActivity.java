@@ -212,24 +212,64 @@ public class RoutixActivity extends AppCompatActivity {
                 if(folderStore.expanded(folder))for(File f:inside){list.addView(routeCard(f,index++));shown++;}
             }
             List<File> rootFiles=new ArrayList<>();for(File f:files)if(RouteFolderStore.ROOT.equals(folderStore.folderOf(f)))rootFiles.add(f);
-            if(!rootFiles.isEmpty()){TextView rootLabel=text("SANS DOSSIER  •  "+rootFiles.size(),10,Typeface.BOLD,MUTED);rootLabel.setPadding(dp(4),dp(15),0,dp(2));list.addView(rootLabel);for(File f:rootFiles){list.addView(routeCard(f,index++));shown++;}}
+            if(!rootFiles.isEmpty()||!folderStore.folders().isEmpty()){TextView rootLabel=text("Sans dossier  ·  "+rootFiles.size(),14,Typeface.BOLD,MUTED);rootLabel.setGravity(Gravity.CENTER_VERTICAL);rootLabel.setMinHeight(dp(48));rootLabel.setPadding(dp(12),0,dp(12),0);rootLabel.setBackground(surface(SURFACE,20));installFolderDrop(rootLabel,RouteFolderStore.ROOT);list.addView(rootLabel);for(File f:rootFiles){list.addView(routeCard(f,index++));shown++;}}
         }
         if(shown==0&&(!q.isEmpty()||files.isEmpty())){TextView e=infoCard(q.isEmpty()?getString(R.string.routes_none):getString(R.string.routes_no_results),q.isEmpty()?getString(R.string.routes_empty_help):getString(R.string.routes_search_help));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(14);list.addView(e,lp);}
     }
 
     private View folderHeader(String folder,int count){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(14),dp(10),dp(8),dp(10));row.setBackground(surface(SURFACE,20));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);row.setLayoutParams(lp);
-        TextView arrow=text(folderStore.expanded(folder)?"⌄":"›",19,Typeface.BOLD,accent);arrow.setGravity(Gravity.CENTER);row.addView(arrow,new LinearLayout.LayoutParams(dp(34),dp(38)));
+        int folderColor=folderStore.color(folder,accent);
+        TextView badge=text(folderGlyph(folderStore.icon(folder)),20,Typeface.BOLD,TEXT);badge.setTextColor(RoutixTheme.ink(folderColor));badge.setGravity(Gravity.CENTER);badge.setBackground(surface(folderColor,20));badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(badge,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView arrow=text(folderStore.expanded(folder)?"⌄":"›",19,Typeface.BOLD,theme.readable(accent));arrow.setGravity(Gravity.CENTER);row.addView(arrow,new LinearLayout.LayoutParams(dp(30),dp(48)));
         LinearLayout title=new LinearLayout(this);title.setOrientation(LinearLayout.VERTICAL);title.addView(text(" "+folder,15,Typeface.BOLD,TEXT));title.addView(text(count+" tournée(s)",10,Typeface.NORMAL,MUTED));row.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView more=icon("•••");more.setOnClickListener(v->{press(v);folderMenu(folder);});row.addView(more,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        row.setOnClickListener(v->{folderStore.setExpanded(folder,!folderStore.expanded(folder));showTab("routes",false);});return row;
+        row.setOnClickListener(v->{folderStore.setExpanded(folder,!folderStore.expanded(folder));showTab("routes",false);});installFolderDrop(row,folder);return row;
+    }
+
+    private String folderGlyph(String icon){
+        switch(icon){case "work":return "▦";case "home":return "⌂";case "star":return "★";case "truck":return "⇥";default:return "▱";}
+    }
+    private void installFolderDrop(View target,String folder){
+        target.setOnDragListener((v,event)->{
+            if(!(event.getLocalState() instanceof File))return false;
+            switch(event.getAction()){
+                case android.view.DragEvent.ACTION_DRAG_STARTED:return true;
+                case android.view.DragEvent.ACTION_DRAG_ENTERED:v.setAlpha(.65f);return true;
+                case android.view.DragEvent.ACTION_DRAG_EXITED:
+                case android.view.DragEvent.ACTION_DRAG_ENDED:v.setAlpha(1f);return true;
+                case android.view.DragEvent.ACTION_DROP:
+                    v.setAlpha(1f);File route=(File)event.getLocalState();
+                    if(!store.routeFiles().contains(route)||!folderStore.move(route,folder))return false;
+                    if(!folder.isEmpty())folderStore.setExpanded(folder,true);
+                    v.post(()->{if(!isDestroyed())showTab("routes",false);});return true;
+                default:return true;
+            }
+        });
+    }
+    private void chooseFolderStyle(String folder,boolean color){
+        if(color){
+            int[] colors={0xff344fa1,0xff149b72,0xffbd7149,0xff8457ba,0xffd24f73,0xff64869d};
+            String[] labels={"Indigo","Menthe","Cuivre","Violet","Framboise","Ardoise"};
+            new RoutixDialogs.Builder(this).setTitle("Couleur du dossier").setItems(labels,(d,w)->{
+                folderStore.setStyle(folder,colors[w],folderStore.icon(folder));showTab("routes",false);
+            }).show();
+        }else{
+            String[] icons={"folder","work","home","star","truck"};
+            String[] labels={"Dossier","Travail","Maison","Favori","Transport"};
+            new RoutixDialogs.Builder(this).setTitle("Icône du dossier").setItems(labels,(d,w)->{
+                folderStore.setStyle(folder,folderStore.color(folder,accent),icons[w]);showTab("routes",false);
+            }).show();
+        }
     }
 
     private void createFolderDialog(){EditText e=new EditText(this);e.setHint(getString(R.string.routes_folder_name));e.setSingleLine(true);new RoutixDialogs.Builder(this).setTitle(getString(R.string.routes_new_folder)).setView(e).setNegativeButton(getString(R.string.action_cancel),null).setPositiveButton(getString(R.string.action_create),(d,w)->{boolean ok=folderStore.create(e.getText().toString());toast(ok?getString(R.string.routes_folder_created):getString(R.string.routes_folder_invalid));if(ok)showTab("routes",false);}).show();}
     private void folderMenu(String folder){
-        new RoutixDialogs.Builder(this).setTitle(folder).setItems(new String[]{getString(R.string.routes_folder_add),getString(R.string.action_rename),getString(R.string.routes_folder_delete)},(d,w)->{
+        new RoutixDialogs.Builder(this).setTitle(folder).setItems(new String[]{getString(R.string.routes_folder_add),getString(R.string.action_rename),"Couleur","Icône",getString(R.string.routes_folder_delete)},(d,w)->{
             if(w==0)addRoutesToFolder(folder);
             else if(w==1){EditText e=new EditText(this);e.setText(folder);e.setSingleLine(true);new RoutixDialogs.Builder(this).setTitle(getString(R.string.routes_folder_rename)).setView(e).setNegativeButton(getString(R.string.action_cancel),null).setPositiveButton(getString(R.string.action_rename),(x,y)->{boolean ok=folderStore.rename(folder,e.getText().toString());toast(ok?getString(R.string.routes_folder_renamed):getString(R.string.routes_rename_failed));if(ok)showTab("routes",false);}).show();}
+            else if(w==2)chooseFolderStyle(folder,true);
+            else if(w==3)chooseFolderStyle(folder,false);
             else new RoutixDialogs.Builder(this).setTitle(getString(R.string.routes_folder_delete_question)).setMessage(getString(R.string.routes_folder_delete_body)).setNegativeButton(getString(R.string.action_cancel),null).setPositiveButton(getString(R.string.action_delete),(x,y)->{folderStore.delete(folder);showTab("routes",false);}).show();
         }).show();
     }
@@ -251,7 +291,7 @@ public class RoutixActivity extends AppCompatActivity {
         LinearLayout stats=new LinearLayout(this);stats.setPadding(0,dp(10),0,dp(9));stats.addView(summaryStat("DISTANCE",formatDistance(s.distanceM)),new LinearLayout.LayoutParams(0,-2,1));stats.addView(summaryStat("DURÉE",formatDuration(s.durationMs)),new LinearLayout.LayoutParams(0,-2,1));stats.addView(summaryStat("POINTS",String.valueOf(s.points.size())),new LinearLayout.LayoutParams(0,-2,1));stats.addView(summaryStat("REPÈRES",String.valueOf(s.events.size())),new LinearLayout.LayoutParams(0,-2,1));card.addView(stats);
         LinearLayout a=new LinearLayout(this);TextView guide=pill(getString(R.string.action_start),accent);guide.setOnClickListener(v->{press(v);startGuidance(s);});TextView plan=pill("Plan",SURFACE2);plan.setOnClickListener(v->{press(v);PrintablePlan.open(this,s,store.displayName(f));});a.addView(guide,new LinearLayout.LayoutParams(0,dp(52),1.2f));LinearLayout.LayoutParams p1=new LinearLayout.LayoutParams(0,dp(52),.8f);p1.leftMargin=dp(6);a.addView(plan,p1);card.addView(a);
         TextView details=pill(getString(R.string.routes_view),SURFACE2);details.setOnClickListener(v->{detailFile=f;showTab("detail",true);});LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,dp(52));dl.topMargin=dp(8);card.addView(details,dl);
-        animateCard(card,index);return card;
+        card.setOnLongClickListener(v->{if(folderStore.folders().isEmpty()){moveRouteDialog(f);return true;}android.content.ClipData clip=android.content.ClipData.newPlainText("Tournée",store.displayName(f));return v.startDragAndDrop(clip,new View.DragShadowBuilder(v),f,0);});animateCard(card,index);return card;
     }
 
     private View routeDetailPage(File file){
