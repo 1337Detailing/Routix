@@ -20,7 +20,8 @@ final class RoutixTheme {
         final int base,mantle,crust,surface0,surface1,surface2,overlay0,overlay1,overlay2,text,subtext1,subtext0;
         final int rosewater,flamingo,pink,mauve,red,maroon,peach,yellow,green,teal,sky,sapphire,blue,lavender,accent;
         Tokens(boolean light) { this(light,false); }
-        Tokens(boolean light, boolean amoled) {
+        Tokens(boolean light, boolean amoled) { this(light,amoled,null); }
+        Tokens(boolean light, boolean amoled, Integer customAccent) {
             flavor=light?"map-light":amoled?"amoled":"graphite";
             base=light?Color.rgb(244,247,252):amoled?Color.BLACK:BLACK;
             mantle=light?Color.rgb(255,255,255):amoled?Color.rgb(14,14,18):CARD;
@@ -40,7 +41,7 @@ final class RoutixTheme {
             peach=Color.rgb(223,174,120);yellow=SAND;
             green=Color.rgb(150,200,159);teal=Color.rgb(139,187,175);
             sky=Color.rgb(151,184,198);sapphire=SAND;blue=sky;lavender=SAND;
-            accent=light?Color.rgb(52,79,161):SAND;
+            accent=customAccent!=null?(customAccent|0xff000000):light?Color.rgb(52,79,161):SAND;
             background=base;surface=mantle;content=text;secondaryContent=subtext0;
             success=green;error=red;warning=peach;info=blue;navigation=accent;
         }
@@ -57,7 +58,8 @@ final class RoutixTheme {
     static Tokens from(SharedPreferences p){
         String mode=p.getString("ui_theme_mode","auto");
         boolean light="light".equals(mode)||("auto".equals(mode)&&(android.content.res.Resources.getSystem().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)!=android.content.res.Configuration.UI_MODE_NIGHT_YES);
-        return new Tokens(light,"amoled".equals(mode));
+        Integer custom=p.contains("ui_accent_color")?p.getInt("ui_accent_color",SAND):null;
+        return new Tokens(light,"amoled".equals(mode),custom);
     }
     static Tokens darkMap(){return new Tokens(false);}
     static Tokens from(Context context){return from(context.getSharedPreferences("routix",0));}
