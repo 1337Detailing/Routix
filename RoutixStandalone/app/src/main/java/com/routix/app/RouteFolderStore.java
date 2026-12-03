@@ -35,6 +35,10 @@ final class RouteFolderStore {
         for(Map.Entry<String,?> entry:prefs.getAll().entrySet()){
             if(entry.getKey().startsWith("route_folder_")&&old.equalsIgnoreCase(String.valueOf(entry.getValue())))e.putString(entry.getKey(),n);
         }
+        String oldColor="folder_style_color_"+old,oldIcon="folder_style_icon_"+old,oldOpen="route_folder_open_"+old;
+        if(prefs.contains(oldColor)){e.remove(oldColor).putInt("folder_style_color_"+n,prefs.getInt(oldColor,0));}
+        if(prefs.contains(oldIcon)){e.remove(oldIcon).putString("folder_style_icon_"+n,prefs.getString(oldIcon,"folder"));}
+        if(prefs.contains(oldOpen)){e.remove(oldOpen).putBoolean("route_folder_open_"+n,prefs.getBoolean(oldOpen,true));}
         e.apply();return true;
     }
 
@@ -42,7 +46,7 @@ final class RouteFolderStore {
         String n=clean(name);Set<String> set=new HashSet<>(prefs.getStringSet(KEY_FOLDERS,Collections.emptySet()));
         String remove=null;for(String x:set)if(x.equalsIgnoreCase(n)){remove=x;break;}if(remove!=null)set.remove(remove);SharedPreferences.Editor e=prefs.edit().putStringSet(KEY_FOLDERS,set);
         for(Map.Entry<String,?> entry:prefs.getAll().entrySet())if(entry.getKey().startsWith("route_folder_")&&n.equalsIgnoreCase(String.valueOf(entry.getValue())))e.remove(entry.getKey());
-        e.remove("route_folder_open_"+n).apply();
+        e.remove("route_folder_open_"+n).remove("folder_style_color_"+n).remove("folder_style_icon_"+n).apply();
     }
 
     String folderOf(File file){
@@ -69,5 +73,12 @@ final class RouteFolderStore {
     void forget(File file){if(file!=null)prefs.edit().remove("route_folder_"+file.getName()).apply();}
     boolean expanded(String folder){return prefs.getBoolean("route_folder_open_"+folder,true);}
     void setExpanded(String folder,boolean open){prefs.edit().putBoolean("route_folder_open_"+folder,open).apply();}
+    int color(String folder,int defaultColor){return prefs.getInt("folder_style_color_"+folder,defaultColor);}
+    String icon(String folder){return prefs.getString("folder_style_icon_"+folder,"folder");}
+    void setStyle(String folder,int color,String icon){
+        if(!folders().contains(folder))return;
+        if(!Arrays.asList("folder","work","home","star","truck").contains(icon))icon="folder";
+        prefs.edit().putInt("folder_style_color_"+folder,color|0xff000000).putString("folder_style_icon_"+folder,icon).apply();
+    }
     private static String clean(String s){if(s==null)return "";return s.trim().replaceAll("\\s+"," ");}
 }

@@ -1,9 +1,9 @@
 <resources>
-    <color name="routix_base">#0A0A0A</color>
-    <color name="routix_mantle">#151513</color>
-    <color name="routix_text">#EBE9E3</color>
-    <color name="routix_accent">#D8C48A</color>
-    <color name="routix_latte_base">#F5F2E9</color>
-    <color name="routix_latte_text">#1F1E1B</color>
-    <color name="routix_latte_accent">#D8C48A</color>
+    <color name="routix_base">#101311</color>
+    <color name="routix_mantle">#1B201C</color>
+    <color name="routix_text">#F0F5E8</color>
+    <color name="routix_accent">#D3FA51</color>
+    <color name="routix_latte_base">#F4F4EB</color>
+    <color name="routix_latte_text">#192218</color>
+    <color name="routix_latte_accent">#42620E</color>
 </resources>

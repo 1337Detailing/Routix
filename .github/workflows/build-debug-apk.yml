@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+# Avoid parallel dependency downloads for superseded commits on the same PR.
+concurrency:
+  group: routix-debug-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -49,9 +54,38 @@ jobs:
         with:
           gradle-version: '8.13'
 
+      - name: Cache Robolectric runtime Android artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: routix-robolectric-runtime-v1-${{ runner.os }}-${{ hashFiles('RoutixStandalone/app/build.gradle') }}
+          restore-keys: |
+            routix-robolectric-runtime-v1-${{ runner.os }}-
+
       - name: Build and test Routix
         working-directory: RoutixStandalone
-        run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/routix-gradle-$attempt.log"
+            if gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            # Retry a rate limit before tests or a failure where every test error
+            # is a Robolectric artifact-download failure. Never retry actual assertions.
+            if [ "$attempt" -eq 3 ] || grep -Eq 'error: cannot find symbol|Compilation failed' "$log"; then
+              exit 1
+            fi
+            failed="$(sed -nE 's/.*tests completed, ([0-9]+) failed.*/\1/p' "$log" | tail -1)"
+            downloads="$(grep -c 'java.lang.AssertionError at MavenArtifactFetcher.java' "$log" || true)"
+            if [ -n "$failed" ] && [ "$failed" -gt 0 ]; then
+              if [ "$failed" -ne "$downloads" ]; then exit 1; fi
+            elif ! grep -Eq 'Received status code 429|Too Many Requests' "$log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 30))"
+          done
 
       - name: Upload UI layout checks
         if: always()
@@ -59,6 +93,17 @@ jobs:
         with:
           name: chrome-layout-checks
           path: RoutixStandalone/app/build/reports/chrome/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: routix-unit-test-reports
+          path: |
+            RoutixStandalone/app/build/test-results/testDebugUnitTest/
+            RoutixStandalone/app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
 

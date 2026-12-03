@@ -3,20 +3,39 @@ package com.routix.app;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
 
-/** Small shared stroke icon family, independent of the device emoji font. */
+/** Signal pictograms: solid endpoints, directional paths and geometric controls. */
 final class TerrainIcon extends Drawable {
-    private final String kind;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    TerrainIcon(String kind,int color){this.kind=kind;paint.setColor(color);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.8f);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeCap(Paint.Cap.ROUND);}
-    @Override public void draw(Canvas canvas){canvas.save();canvas.translate(getBounds().left,getBounds().top);canvas.scale(getBounds().width()/24f,getBounds().height()/24f);
+    private final String kind;
+    private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+    TerrainIcon(String kind,int color){this.kind=kind;p.setColor(color);p.setStrokeWidth(1.9f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);}
+    private void dot(Canvas c,float x,float y,float r){p.setStyle(Paint.Style.FILL);c.drawCircle(x,y,r,p);p.setStyle(Paint.Style.STROKE);}
+    private void path(Canvas c,float... xy){Path a=new Path();a.moveTo(xy[0],xy[1]);for(int i=2;i<xy.length;i+=2)a.lineTo(xy[i],xy[i+1]);c.drawPath(a,p);}
+    @Override public void draw(Canvas c){
+        c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);p.setStyle(Paint.Style.STROKE);
         switch(kind){
-            case "map":Path path=new Path();path.moveTo(3,5);path.lineTo(9,3);path.lineTo(15,5);path.lineTo(21,3);path.lineTo(21,19);path.lineTo(15,21);path.lineTo(9,19);path.lineTo(3,21);path.close();canvas.drawPath(path,paint);canvas.drawLine(9,3,9,19,paint);canvas.drawLine(15,5,15,21,paint);break;
-            case "record":canvas.drawCircle(12,12,9,paint);canvas.drawCircle(12,12,4,paint);break;
-            case "routes":for(int y=6;y<=18;y+=6){canvas.drawCircle(4,y,1,paint);canvas.drawLine(9,y,21,y,paint);}break;
-            case "chevron":canvas.drawLine(9,5,16,12,paint);canvas.drawLine(16,12,9,19,paint);break;
-            case "north":Path n=new Path();n.moveTo(5,20);n.lineTo(12,3);n.lineTo(19,20);n.lineTo(12,16);n.close();canvas.drawPath(n,paint);break;
-            case "locate":canvas.drawCircle(12,12,6,paint);canvas.drawCircle(12,12,2,paint);canvas.drawLine(12,2,12,5,paint);canvas.drawLine(12,19,12,22,paint);canvas.drawLine(2,12,5,12,paint);canvas.drawLine(19,12,22,12,paint);break;
-            case "star":Path star=new Path();for(int i=0;i<10;i++){double a=-Math.PI/2+i*Math.PI/5;float r=i%2==0?9:4;float x=12+(float)Math.cos(a)*r,y=12+(float)Math.sin(a)*r;if(i==0)star.moveTo(x,y);else star.lineTo(x,y);}star.close();canvas.drawPath(star,paint);break;
-            default:for(int x=5;x<=19;x+=7)canvas.drawCircle(x,12,1.5f,paint);
-        }canvas.restore();}
-    @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}@Override public void setColorFilter(ColorFilter filter){paint.setColorFilter(filter);}@Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+            case "map":case "north": {
+                Path a=new Path();a.moveTo(20,4);a.lineTo(15,21);a.lineTo(10,14);a.lineTo(3,9);a.close();
+                p.setStyle(Paint.Style.FILL);c.drawPath(a,p);break;
+            }
+            case "record":c.drawRoundRect(3,3,21,21,6,6,p);dot(c,12,12,4);break;
+            case "routes":path(c,5,5,18,5,18,12,6,12,6,19,18,19);dot(c,5,5,2.4f);dot(c,18,19,2.4f);break;
+            case "more":case "settings":
+                c.drawLine(4,6,20,6,p);c.drawLine(4,12,20,12,p);c.drawLine(4,18,20,18,p);
+                dot(c,9,6,2.7f);dot(c,16,12,2.7f);dot(c,7,18,2.7f);break;
+            case "chevron":path(c,9,5,16,12,9,19);break;
+            case "back":path(c,15,5,8,12,15,19);break;
+            case "locate":c.drawCircle(12,12,7,p);dot(c,12,12,2.8f);c.drawLine(12,1,12,5,p);c.drawLine(12,19,12,23,p);c.drawLine(1,12,5,12,p);c.drawLine(19,12,23,12,p);break;
+            case "star": {
+                Path s=new Path();for(int i=0;i<10;i++){double a=-Math.PI/2+i*Math.PI/5;float r=i%2==0?9:4;float x=12+(float)Math.cos(a)*r,y=12+(float)Math.sin(a)*r;if(i==0)s.moveTo(x,y);else s.lineTo(x,y);}s.close();c.drawPath(s,p);break;
+            }
+            case "folder":path(c,3,8,3,5,10,5,13,8,21,8,21,20,3,20,3,8);break;
+            case "add":c.drawLine(12,4,12,20,p);c.drawLine(4,12,20,12,p);break;
+            case "search":c.drawCircle(10,10,6,p);c.drawLine(14.5f,14.5f,20,20,p);break;
+            case "menu":default:dot(c,5,12,1.8f);dot(c,12,12,1.8f);dot(c,19,12,1.8f);break;
+        }
+        c.restore();
+    }
+    @Override public void setAlpha(int alpha){p.setAlpha(alpha);}
+    @Override public void setColorFilter(ColorFilter filter){p.setColorFilter(filter);}
+    @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
 }

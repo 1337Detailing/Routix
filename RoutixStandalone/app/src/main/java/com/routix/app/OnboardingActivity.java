@@ -8,7 +8,11 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ImageView;
+import android.widget.Button;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.content.Context;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -21,7 +25,9 @@ public final class OnboardingActivity extends AppCompatActivity {
     private static final int LOCATION_REQUEST=41;
     private SharedPreferences prefs;
     private RoutixTheme.Tokens theme;
-    private TextView action,status;
+    private Button action;
+    private TextView status;
+    private boolean launching;
 
     @Override protected void onCreate(Bundle savedState) {
         prefs=getSharedPreferences("routix",MODE_PRIVATE);
@@ -36,35 +42,38 @@ public final class OnboardingActivity extends AppCompatActivity {
         LinearLayout page=new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setGravity(Gravity.CENTER_VERTICAL);
-        page.setPadding(dp(24),dp(30),dp(24),dp(26));
+        TextView brand=label("ROUTIX  /  SIGNAL",12,Typeface.BOLD,theme.readable(theme.accent));brand.setLetterSpacing(.17f);
+        page.setPadding(dp(RoutixTheme.CORNER_LARGE),dp(RoutixTheme.CORNER_LARGE),
+            dp(RoutixTheme.CORNER_LARGE),dp(RoutixTheme.CORNER_LARGE));
 
-        ImageView brand=new ImageView(this);
-        brand.setImageResource(R.drawable.ic_routix);
-        brand.setContentDescription(getString(R.string.app_name));
-        LinearLayout.LayoutParams logo=new LinearLayout.LayoutParams(dp(88),dp(88));
-        logo.gravity=Gravity.CENTER_HORIZONTAL;
-        page.addView(brand,logo);
+        View illustration=new LocationSymbol(this);
+        illustration.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        page.addView(brand);add(page,illustration,20);illustration.getLayoutParams().height=dp(190);illustration.setBackground(RoutixTheme.surface(theme,theme.surface0,28,getResources().getDisplayMetrics().density));illustration.setClipToOutline(true);
 
-        TextView title=label(getString(R.string.app_name),28,Typeface.BOLD,theme.text);
-        title.setGravity(Gravity.CENTER);
-        add(page,title,18);
+        TextView permission=label(getString(R.string.permission_location_title),32,Typeface.BOLD,theme.text);
+        add(page,permission,RoutixTheme.CORNER_LARGE);
+        TextView detail=label(getString(R.string.permission_location_explanation),17,Typeface.NORMAL,theme.muted());
+        add(page,detail,12);
+        status=label("",14,Typeface.NORMAL,theme.muted());
+        androidx.core.view.ViewCompat.setAccessibilityLiveRegion(status,View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        add(page,status,24);
 
-        TextView permission=label(getString(R.string.permission_location_title),21,Typeface.BOLD,theme.text);
-        add(page,permission,40);
-        TextView detail=label(getString(R.string.permission_location_explanation),15,Typeface.NORMAL,theme.muted());
-        add(page,detail,8);
-        status=label("",13,Typeface.NORMAL,theme.muted());
-        add(page,status,14);
-
-        action=label(getString(R.string.permission_continue),16,Typeface.BOLD,theme.onAccent());
-        action.setGravity(Gravity.CENTER);
-        action.setPadding(dp(14),dp(14),dp(14),dp(14));
+        action=new Button(this);
+        action.setAllCaps(false);
+        action.setTextSize(18);
+        action.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        action.setTextColor(theme.onAccent());
         action.setMinHeight(dp(56));
+        action.setPadding(dp(16),dp(12),dp(16),dp(12));
         action.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(theme.tint(theme.accent)),
-            RoutixTheme.surface(theme,theme.accent,12,getResources().getDisplayMetrics().density),null));
-        action.setOnClickListener(v->requestLocation());
-        add(page,action,30);
+            RoutixTheme.surface(theme,theme.accent,RoutixTheme.CORNER,getResources().getDisplayMetrics().density),null));
+        action.setOnClickListener(v->{if(prefs.getBoolean("haptics",true))v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);requestLocation();});
+        add(page,action,RoutixTheme.CORNER_LARGE);
+        if(savedState==null&&RoutixTheme.motion(prefs)){
+            page.setAlpha(0f);page.setTranslationY(dp(12));
+            page.animate().alpha(1f).translationY(0f).setDuration(RoutixTheme.MOTION_MEDIUM).start();
+        }
         scroll.addView(page);
         setContentView(scroll);
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(scroll,(v,in)->{
@@ -117,6 +126,8 @@ public final class OnboardingActivity extends AppCompatActivity {
         launchApp();
     }
     private void launchApp() {
+        if(launching)return;
+        launching=true;
         startActivity(new Intent(this,RoutixActivity.class));finish();
         if(RoutixTheme.motion(prefs))overridePendingTransition(android.R.anim.fade_in,android.R.anim.fade_out);
     }
@@ -129,6 +140,23 @@ public final class OnboardingActivity extends AppCompatActivity {
         t.setTypeface(Typeface.create("sans-serif",weight));
         t.setTextColor(theme.readable(color));t.setIncludeFontPadding(false);
         t.setLineSpacing(dp(3),1f);return t;
+    }
+    private final class LocationSymbol extends View {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path arrow=new Path();
+        LocationSymbol(Context context){super(context);}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);
+            float w=getWidth(),h=getHeight(),d=getResources().getDisplayMetrics().density;
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(d);paint.setColor(theme.surface1);
+            for(float x=0;x<w;x+=24*d)canvas.drawLine(x,0,x,h,paint);
+            for(float y=0;y<h;y+=24*d)canvas.drawLine(0,y,w,y,paint);
+            paint.setStrokeWidth(9*d);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setColor(theme.accent);
+            arrow.reset();arrow.moveTo(w*.1f,h*.78f);arrow.lineTo(w*.28f,h*.78f);arrow.lineTo(w*.28f,h*.42f);arrow.lineTo(w*.57f,h*.42f);arrow.lineTo(w*.57f,h*.25f);arrow.lineTo(w*.85f,h*.25f);canvas.drawPath(arrow,paint);
+            paint.setStyle(Paint.Style.FILL);paint.setColor(theme.text);canvas.drawCircle(w*.1f,h*.78f,7*d,paint);
+            paint.setColor(theme.accent);canvas.drawCircle(w*.85f,h*.25f,13*d,paint);
+            paint.setColor(theme.onAccent());canvas.drawCircle(w*.85f,h*.25f,5*d,paint);
+        }
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
 }
