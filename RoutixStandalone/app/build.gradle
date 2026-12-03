@@ -13,7 +13,7 @@ android {
         def runNumber = System.getenv('GITHUB_RUN_NUMBER')
         def publishCode = System.getenv('ROUTIX_VERSION_CODE')
         versionCode publishCode ? publishCode.toInteger() : (runNumber ? 300000 + runNumber.toInteger() : 300001)
-        versionName System.getenv('ROUTIX_VERSION_NAME') ?: '2.2.0'
+        versionName System.getenv('ROUTIX_VERSION_NAME') ?: '2.3.0-signal'
     }
 
     testOptions { unitTests.includeAndroidResources = true }

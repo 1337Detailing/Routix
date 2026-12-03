@@ -6,13 +6,14 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import androidx.core.graphics.ColorUtils;
 
-/** Shared glacier and graphite design tokens. */
+/** Signal: warm paper, carbon and electric citron. Shared design tokens. */
 final class RoutixTheme {
-    static final int BLACK=Color.rgb(18,23,34), SAND=Color.rgb(171,191,255);
-    static final int CARD=Color.rgb(28,35,49), CARD_HIGH=Color.rgb(39,48,66);
-    static final int INK=Color.rgb(240,244,255), MUTED=Color.rgb(183,195,216);
-    static final int OUTLINE=Color.rgb(65,76,99);
-    static final int CORNER=24, CORNER_LARGE=32, TAP_MIN=48;
+    static final String DESIGN_REVISION="SIGNAL 2.3";
+    static final int BLACK=Color.rgb(16,19,17), SAND=Color.rgb(211,250,81);
+    static final int CARD=Color.rgb(27,32,28), CARD_HIGH=Color.rgb(39,46,40);
+    static final int INK=Color.rgb(240,245,232), MUTED=Color.rgb(180,192,178);
+    static final int OUTLINE=Color.rgb(62,73,63);
+    static final int CORNER=18, CORNER_LARGE=28, TAP_MIN=48;
     static final int MOTION_SHORT=180, MOTION_MEDIUM=300;
     static final class Tokens {
         final String flavor;
@@ -22,26 +23,26 @@ final class RoutixTheme {
         Tokens(boolean light) { this(light,false); }
         Tokens(boolean light, boolean amoled) { this(light,amoled,null); }
         Tokens(boolean light, boolean amoled, Integer customAccent) {
-            flavor=light?"map-light":amoled?"amoled":"graphite";
-            base=light?Color.rgb(244,247,252):amoled?Color.BLACK:BLACK;
-            mantle=light?Color.rgb(255,255,255):amoled?Color.rgb(14,14,18):CARD;
-            crust=light?Color.rgb(232,238,249):amoled?Color.BLACK:Color.rgb(11,15,24);
-            surface0=light?Color.rgb(226,234,248):amoled?Color.rgb(25,27,34):CARD_HIGH;
-            surface1=light?Color.rgb(198,211,235):OUTLINE;
-            surface2=light?Color.rgb(214,225,246):Color.rgb(50,61,83);
-            overlay0=light?Color.rgb(167,184,213):Color.rgb(85,101,132);
-            overlay1=light?Color.rgb(105,124,159):Color.rgb(125,142,171);
-            overlay2=light?Color.rgb(75,93,127):Color.rgb(160,177,204);
-            text=light?Color.rgb(20,33,58):INK;
-            subtext1=light?Color.rgb(50,68,99):Color.rgb(208,219,239);
-            subtext0=light?Color.rgb(71,88,120):MUTED;
+            flavor=light?"map-light":amoled?"amoled":"signal";
+            base=light?Color.rgb(244,244,235):amoled?Color.BLACK:BLACK;
+            mantle=light?Color.rgb(255,255,249):amoled?Color.rgb(15,17,15):CARD;
+            crust=light?Color.rgb(224,229,215):amoled?Color.BLACK:Color.rgb(9,12,10);
+            surface0=light?Color.rgb(231,235,222):amoled?Color.rgb(28,32,28):CARD_HIGH;
+            surface1=light?Color.rgb(199,210,190):OUTLINE;
+            surface2=light?Color.rgb(219,226,209):Color.rgb(48,57,49);
+            overlay0=light?Color.rgb(170,186,159):Color.rgb(87,105,87);
+            overlay1=light?Color.rgb(101,121,94):Color.rgb(125,147,122);
+            overlay2=light?Color.rgb(71,92,65):Color.rgb(157,181,153);
+            text=light?Color.rgb(25,34,24):INK;
+            subtext1=light?Color.rgb(53,70,49):Color.rgb(208,224,202);
+            subtext0=light?Color.rgb(76,92,70):MUTED;
             rosewater=Color.rgb(222,192,170);flamingo=rosewater;
             pink=Color.rgb(199,159,159);mauve=SAND;
-            red=Color.rgb(224,121,116);maroon=red;
-            peach=Color.rgb(223,174,120);yellow=SAND;
-            green=Color.rgb(150,200,159);teal=Color.rgb(139,187,175);
+            red=Color.rgb(231,112,106);maroon=red;
+            peach=Color.rgb(235,168,93);yellow=SAND;
+            green=Color.rgb(125,205,147);teal=Color.rgb(61,175,154);
             sky=Color.rgb(151,184,198);sapphire=SAND;blue=sky;lavender=SAND;
-            accent=customAccent!=null?(customAccent|0xff000000):light?Color.rgb(52,79,161):SAND;
+            accent=customAccent!=null?(customAccent|0xff000000):light?Color.rgb(66,98,14):SAND;
             background=base;surface=mantle;content=text;secondaryContent=subtext0;
             success=green;error=red;warning=peach;info=blue;navigation=accent;
         }
@@ -64,8 +65,8 @@ final class RoutixTheme {
     static Tokens from(Context context){return from(context.getSharedPreferences("routix",0));}
     static Tokens lightMap(){return new Tokens(true);}
     static Tokens flavor(String flavor,String accent){return "map-light".equals(flavor)?lightMap():new Tokens(false);}
-    static String[] flavors(){return new String[]{"Sand"};}
-    static String[] accents(){return new String[]{"Sand"};}
+    static String[] flavors(){return new String[]{"Signal"};}
+    static String[] accents(){return new String[]{"Signal"};}
     static void setFlavor(SharedPreferences p,String flavor){p.edit().remove("theme_flavor").apply();}
     static void setAccent(SharedPreferences p,String accent){p.edit().remove("accent_name").apply();}
     static int ink(int color){return ColorUtils.calculateContrast(Color.BLACK,color)>=4.5?Color.BLACK:Color.WHITE;}
@@ -83,12 +84,12 @@ final class RoutixTheme {
         return level==0?Math.max(8,base-12):level==2?base+8:base;
     }
     static float textSize(SharedPreferences p,float requested){
-        return Math.max(12f,requested)*Math.max(90,Math.min(130,p.getInt("ui_text_scale",100)))/100f;
+        return Math.max(10f,requested)*Math.max(90,Math.min(130,p.getInt("ui_text_scale",100)))/100f;
     }
     static android.graphics.Typeface typeface(SharedPreferences p,int style){
         String family=p.getString("ui_font","sans-serif");
         if("sans-serif".equals(family)&&style==android.graphics.Typeface.BOLD)
-            return android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL);
+            return android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD);
         return android.graphics.Typeface.create(family,style);
     }
     static boolean motion(SharedPreferences p){

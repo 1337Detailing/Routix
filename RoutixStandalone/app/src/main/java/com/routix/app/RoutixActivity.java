@@ -75,6 +75,7 @@ public class RoutixActivity extends AppCompatActivity {
     private float nextActionDistance=Float.MAX_VALUE;
     private TextView recordMain,recordStatus,recordDistance,recordPoints,recordEvents,reverseButton,twoSidesButton,pauseButton,guideCue,guideDistance,guideProgress;
     private File detailFile;
+    private String settingsCategory="";
     private GuidanceEngine guidance; private RouteStore.Summary guidingRoute;
 
     @Override protected void onCreate(Bundle state){
@@ -130,73 +131,139 @@ public class RoutixActivity extends AppCompatActivity {
     }
 
     private View buildTopBar(){
-        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),dp(5),dp(8),dp(5));bar.setBackground(surface(SURFACE,24));bar.setElevation(dp(4));
-        headerSpeed=new CompactSpeedometer(this);bar.addView(headerSpeed,new LinearLayout.LayoutParams(0,-1,1));
-        gpsStatus=text("GPS",11f,Typeface.BOLD,MUTED);TextView status=gpsStatus;status.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);status.setContentDescription("État GPS");status.setPadding(dp(7),0,dp(8),0);
-        LinearLayout.LayoutParams statusLp=new LinearLayout.LayoutParams(0,-1,1);statusLp.width=0;bar.addView(status,statusLp);
+        LinearLayout bar=new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(16),dp(6),dp(10),dp(6));
+        bar.setBackground(surface(SURFACE,28));bar.setElevation(dp(3));
+        LinearLayout brand=column();
+        TextView word=text("routix.",25,Typeface.BOLD,TEXT);word.setLetterSpacing(-.045f);
+        brand.addView(word);
+        gpsStatus=text("GPS · acquisition",11,Typeface.BOLD,MUTED);
+        gpsStatus.setContentDescription("État GPS");brand.addView(gpsStatus);
+        bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        headerSpeed=new CompactSpeedometer(this);headerSpeed.setBackground(surface(SURFACE2,14));
+        bar.addView(headerSpeed,new LinearLayout.LayoutParams(dp(82),-1));
         return bar;
     }
     private View buildMapControls(){
-        LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER_VERTICAL);
-        TextView north=pill(headingUp?"CAP":"NORD",SURFACE);north.setContentDescription(headingUp?"Cap en haut. Basculer vers le nord.":"Nord en haut. Basculer vers le cap.");
+        LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
+        TextView layers=actionIcon("settings","Fond de carte",this::showMapStyleMenu);actions.addView(layers,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView north=pill(headingUp?"CAP":"NORD",SURFACE);
+        north.setContentDescription(headingUp?"Cap en haut. Basculer vers le nord.":"Nord en haut. Basculer vers le cap.");
         north.setOnClickListener(v->{press(v);headingUp=!headingUp;north.setText(headingUp?"CAP":"NORD");north.setContentDescription(headingUp?"Cap en haut. Basculer vers le nord.":"Nord en haut. Basculer vers le cap.");guidanceCameraFollow=true;if(modern!=null)modern.heading(headingUp);if(offline){if(headingUp&&lastLocation!=null&&lastLocation.hasBearing())map.setMapOrientation(360-lastLocation.getBearing());else map.setMapOrientation(0);}recenter();});
-        actions.addView(north,new LinearLayout.LayoutParams(dp(76),dp(52)));
-        TextView loc=icon("◎");loc.setContentDescription("Recentrer la carte");loc.setOnClickListener(v->{press(v);guidanceCameraFollow=true;recenter();});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(52),dp(52));lp.leftMargin=dp(8);actions.addView(loc,lp);
-        return actions;
+        addBeside(actions,north,dp(72),dp(48),8);
+        TextView loc=actionIcon("locate","Recentrer la carte",()->{guidanceCameraFollow=true;recenter();});
+        addBeside(actions,loc,dp(48),dp(48),8);return actions;
     }
-
-    private View buildDock(){LinearLayout row=new LinearLayout(this);row.setPadding(dp(4),dp(4),dp(4),dp(4));row.setBackground(surface(SURFACE,24));row.setElevation(dp(2));tab(row,"⌖",getString(R.string.tab_map),"map");tab(row,"●",getString(R.string.tab_record),"record");tab(row,"≡",getString(R.string.tab_routes),"routes");tab(row,"•••",getString(R.string.tab_more),"more");return row;}
-    private void tab(LinearLayout row,String glyph,String label,String key){TextView t=text(label,12,Typeface.BOLD,MUTED);TerrainIcon symbol=new TerrainIcon(key,MUTED);symbol.setBounds(0,0,dp(22),dp(22));t.setCompoundDrawables(null,symbol,null,null);t.setCompoundDrawablePadding(dp(4));t.setGravity(Gravity.CENTER);t.setTag(key);t.setContentDescription(label);t.setOnClickListener(v->showTab(key,true));row.addView(t,new LinearLayout.LayoutParams(0,-1,1));}
+    private View buildDock(){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(8),dp(5),dp(8),dp(5));row.setBackgroundColor(SURFACE);row.setElevation(dp(7));
+        tab(row,getString(R.string.tab_map),"map");tab(row,getString(R.string.tab_record),"record");
+        tab(row,getString(R.string.tab_routes),"routes");tab(row,"Espace","more");return row;
+    }
+    private void tab(LinearLayout row,String label,String key){
+        TextView t=text(label,11,Typeface.BOLD,MUTED);t.setGravity(Gravity.CENTER);
+        t.setTag(key);t.setContentDescription(label);t.setMaxLines(1);
+        t.setOnClickListener(v->{press(v);if("more".equals(key))settingsCategory="";showTab(key,true);});
+        row.addView(t,new LinearLayout.LayoutParams(0,-1,1));
+    }
 
     private void showTab(String key,boolean animate){
         if("hours".equals(key)||"planlab".equals(key))key="more";
-        selectedTab=key;contentHost.animate().cancel();contentHost.setAlpha(1);contentHost.setTranslationY(0);contentHost.setScaleX(1);contentHost.setScaleY(1);contentHost.removeAllViews();boolean mapMode="map".equals(key);map.setVisibility(mapMode&&offline?View.VISIBLE:View.GONE);if(modern!=null)modern.setVisible(mapMode&&!offline);topBar.setVisibility(mapMode?View.VISIBLE:View.GONE);if(mapAttribution!=null){mapAttribution.setVisibility(mapMode?View.VISIBLE:View.GONE);mapAttribution.setText(offline?"© OpenStreetMap contributors":"© OpenFreeMap · OpenMapTiles · OpenStreetMap");}
-        if(mapMode){contentHost.addView(mapCard());}else if("record".equals(key))contentHost.addView(recordPage());else if("routes".equals(key))contentHost.addView(routesPage());else if("detail".equals(key)&&detailFile!=null)contentHost.addView(routeDetailPage(detailFile));else if("gpxlab".equals(key))contentHost.addView(gpxLabPage());else if("settings".equals(key))contentHost.addView(settingsPage());else if("stats".equals(key))contentHost.addView(statsPage());else if("more".equals(key))contentHost.addView(morePage());recordSheet="record".equals(key)?contentHost:null;updateDock();positionChrome();if(mapMode)drawRecordingTrace();
+        selectedTab=key;if(!"record".equals(key)){recordMain=null;recordStatus=null;recordDistance=null;recordPoints=null;recordEvents=null;recordElapsed=null;recordAverage=null;reverseButton=null;twoSidesButton=null;pauseButton=null;}if(!"map".equals(key)){guideCue=null;guideDistance=null;guideProgress=null;}contentHost.animate().cancel();contentHost.setAlpha(1);contentHost.setTranslationY(0);contentHost.setScaleX(1);contentHost.setScaleY(1);contentHost.removeAllViews();boolean mapMode="map".equals(key);map.setVisibility(mapMode&&offline?View.VISIBLE:View.GONE);if(modern!=null)modern.setVisible(mapMode&&!offline);topBar.setVisibility(mapMode?View.VISIBLE:View.GONE);if(mapAttribution!=null){mapAttribution.setVisibility(mapMode?View.VISIBLE:View.GONE);mapAttribution.setText(offline?"© OpenStreetMap contributors":"© OpenFreeMap · OpenMapTiles · OpenStreetMap");}
+        if(mapMode){contentHost.addView(mapCard());}else if("record".equals(key))contentHost.addView(recordPage());else if("routes".equals(key))contentHost.addView(routesPage());else if("detail".equals(key)&&detailFile!=null)contentHost.addView(routeDetailPage(detailFile));else if("gpxlab".equals(key))contentHost.addView(gpxLabPage());else if("settings".equals(key))contentHost.addView(settingsPage());else if("stats".equals(key))contentHost.addView(statsPage());else if("more".equals(key))contentHost.addView(morePage());recordSheet="record".equals(key)?contentHost:null;applyRuntimePrefs();updateDock();positionChrome();if(mapMode)drawRecordingTrace();
         if(mapMode&&guiding&&tracker!=null)updateRouteGuidance(lastLocation);if(animate&&RoutixTheme.motion(prefs)&&!(guiding&&prefs.getBoolean("battery_saver",true))){int d=animDuration();contentHost.setAlpha(0);contentHost.setTranslationY(dp((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))?20:8));contentHost.setScaleX((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))?.982f:1f);contentHost.setScaleY((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))?.982f:1f);contentHost.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(d).start();}
     }
-    private void updateDock(){ViewGroup r=(ViewGroup)dock;for(int i=0;i<r.getChildCount();i++){TextView t=(TextView)r.getChildAt(i);boolean on=selectedTab.equals(t.getTag())||("routes".equals(t.getTag())&&"detail".equals(selectedTab))||("more".equals(t.getTag())&&!"map".equals(selectedTab)&&!"record".equals(selectedTab)&&!"routes".equals(selectedTab)&&!"detail".equals(selectedTab));t.setTextColor(on?RoutixTheme.ink(accent):MUTED);TerrainIcon symbol=new TerrainIcon(String.valueOf(t.getTag()),on?RoutixTheme.ink(accent):MUTED);symbol.setBounds(0,0,dp(22),dp(22));t.setCompoundDrawables(null,symbol,null,null);t.setSelected(on);t.setBackground(on?surface(accent,12):null);if((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))&&!(guiding&&prefs.getBoolean("battery_saver",true)))t.animate().scaleX(on?1.055f:1f).scaleY(on?1.055f:1f).setDuration(180).start();}}
-
+    private void updateDock(){
+        ViewGroup row=(ViewGroup)dock;
+        for(int i=0;i<row.getChildCount();i++){
+            TextView t=(TextView)row.getChildAt(i);String key=String.valueOf(t.getTag());
+            boolean on=selectedTab.equals(key)||("routes".equals(key)&&"detail".equals(selectedTab))||("more".equals(key)&&!"map".equals(selectedTab)&&!"record".equals(selectedTab)&&!"routes".equals(selectedTab)&&!"detail".equals(selectedTab));
+            int ink=on?RoutixTheme.ink(accent):MUTED;
+            TerrainIcon glyph=new TerrainIcon(key,ink);glyph.setBounds(0,0,dp(24),dp(24));
+            t.setTextColor(ink);t.setCompoundDrawables(null,glyph,null,null);t.setCompoundDrawablePadding(dp(3));
+            t.setSelected(on);t.setBackground(on?surface(accent,18):null);
+            t.animate().cancel();t.setScaleX(1);t.setScaleY(1);
+        }
+    }
     private View mapCard(){
-        LinearLayout floating=new LinearLayout(this);floating.setOrientation(LinearLayout.VERTICAL);View floatingControls=buildMapControls();LinearLayout.LayoutParams controlLayout=new LinearLayout.LayoutParams(-2,dp(52));controlLayout.gravity=Gravity.END;controlLayout.bottomMargin=dp(guiding?6:10);floating.addView(floatingControls,controlLayout);
-        if(!guiding)return floating;
-        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(8),dp(7),dp(8),dp(7));card.setBackground(surface(SURFACE,22));card.setElevation(dp(2));
-        guideCue=text("GPS en attente…",prefs.getInt("guide_text_size",24),Typeface.BOLD,TEXT);guideCue.setMaxLines(3);guideCue.setGravity(Gravity.CENTER_VERTICAL);guideCue.setPadding(dp(16),dp(12),dp(16),dp(12));guideCue.setMinHeight(dp(76));guideCue.setBackground(surface(SURFACE2,24));card.addView(guideCue,new LinearLayout.LayoutParams(-1,-2));
-        LinearLayout essential=new LinearLayout(this);essential.setGravity(Gravity.CENTER_VERTICAL);essential.setPadding(0,dp(5),0,0);
+        LinearLayout floating=column();
+        View controls=buildMapControls();LinearLayout.LayoutParams ctl=new LinearLayout.LayoutParams(-2,dp(48));
+        ctl.gravity=Gravity.END;ctl.bottomMargin=dp(8);floating.addView(controls,ctl);
+        LinearLayout card=column();card.setPadding(dp(12),dp(10),dp(12),dp(10));card.setBackground(surface(SURFACE,28));card.setElevation(dp(4));
+        if(!guiding){
+            LinearLayout launch=new LinearLayout(this);launch.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout caption=column();caption.addView(text(recording?"Session en cours":"Prêt à partir",16,Typeface.BOLD,TEXT));
+            caption.addView(text(recording?formatDistance(recordedDistance):"Choisir une tournée",11,Typeface.NORMAL,MUTED));
+            launch.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
+            TextView open=pill(recording?"Session":"Parcourir",accent);open.setOnClickListener(v->showTab(recording?"record":"routes",true));
+            launch.addView(open,new LinearLayout.LayoutParams(dp(108),dp(48)));
+            card.addView(launch);floating.addView(card);return floating;
+        }
+        LinearLayout title=new LinearLayout(this);title.setGravity(Gravity.CENTER_VERTICAL);
+        String routeName=guidingRoute!=null&&guidingRoute.file!=null?store.displayName(guidingRoute.file):"Guidage";
+        TextView name=text(routeName,12,Typeface.BOLD,MUTED);name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        TextView active=text("EN ROUTE",10,Typeface.BOLD,theme.readable(accent));active.setLetterSpacing(.08f);title.addView(active);card.addView(title);
+        guideCue=text("GPS en attente…",prefs.getInt("guide_text_size",24),Typeface.BOLD,TEXT);
+        guideCue.setMaxLines(3);guideCue.setPadding(0,dp(8),0,dp(8));card.addView(guideCue,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout essential=new LinearLayout(this);essential.setGravity(Gravity.CENTER_VERTICAL);
         guideDistance=compactMetric("—",getString(R.string.metric_remaining));essential.addView(guideDistance,new LinearLayout.LayoutParams(0,dp(48),1));
-        TextView follow=pill(getString(R.string.route_follow),SURFACE2);follow.setMinHeight(0);follow.setOnClickListener(v->{press(v);guidanceCameraFollow=true;recenter();});LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(0,dp(48),1);fp.leftMargin=dp(5);essential.addView(follow,fp);
-        TextView stop=pill(getString(R.string.route_stop),RED);stop.setMinHeight(0);stop.setOnClickListener(v->stopGuidance());LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,dp(48),.8f);sp.leftMargin=dp(5);essential.addView(stop,sp);
-        TextView more=pill("•••",SURFACE2);more.setMinHeight(0);more.setContentDescription("Plus d’actions de guidage");LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(48),dp(48));mp.leftMargin=dp(5);essential.addView(more,mp);card.addView(essential);
-        LinearLayout secondary=new LinearLayout(this);secondary.setGravity(Gravity.CENTER_VERTICAL);secondary.setPadding(0,dp(5),0,0);secondary.setVisibility(View.GONE);
+        TextView follow=actionIcon("locate",getString(R.string.route_follow),()->{guidanceCameraFollow=true;recenter();});addBeside(essential,follow,dp(48),dp(48),5);
+        TextView stop=pill(getString(R.string.route_stop),RED);stop.setOnClickListener(v->stopGuidance());addBeside(essential,stop,dp(72),dp(48),5);
+        TextView more=actionIcon("menu","Actions de guidage",()->{});
+        addBeside(essential,more,dp(48),dp(48),5);card.addView(essential);
+        LinearLayout secondary=new LinearLayout(this);secondary.setGravity(Gravity.CENTER_VERTICAL);secondary.setPadding(0,dp(8),0,0);secondary.setVisibility(View.GONE);
         guideProgress=compactMetric("—",getString(R.string.metric_covered));secondary.addView(guideProgress,new LinearLayout.LayoutParams(0,dp(48),1));
-        TextView resume=pill(getString(R.string.route_resume_here),SURFACE2);resume.setMinHeight(0);resume.setOnClickListener(v->resumeGuidanceHere());LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,dp(48),1.2f);rp.leftMargin=dp(5);secondary.addView(resume,rp);card.addView(secondary);
-        more.setOnClickListener(v->{press(v);boolean open=secondary.getVisibility()!=View.VISIBLE;secondary.setVisibility(open?View.VISIBLE:View.GONE);more.setText(open?"⌄":"•••");});
+        TextView resume=pill(getString(R.string.route_resume_here),SURFACE2);resume.setOnClickListener(v->resumeGuidanceHere());addBeside(secondary,resume,0,dp(48),8,1);
+        card.addView(secondary);
+        more.setOnClickListener(v->{press(v);secondary.setVisibility(secondary.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);});
         floating.addView(card);return floating;
     }
     private TextView flagBubble(String glyph,int color){TextView t=text(glyph,22,Typeface.BOLD,color);t.setGravity(Gravity.CENTER);t.setBackground(surface(SURFACE2,23));t.setElevation(dp(4));return t;}
 
     private View recordPage(){
-        ScrollView sv=new ScrollView(this);LinearLayout p=page(getString(R.string.screen_record),"");recordStatus=text(getString(recording?(paused?R.string.record_status_paused:R.string.record_status_active):R.string.record_status_ready),13,Typeface.BOLD,recording?GREEN:MUTED);p.addView(recordStatus);LinearLayout stats=new LinearLayout(this);stats.setPadding(0,dp(12),0,dp(12));recordDistance=metric(formatDistance(recordedDistance),getString(R.string.metric_distance));recordPoints=metric(String.valueOf(tracker==null?0:tracker.points.size()),getString(R.string.metric_points));recordEvents=metric(String.valueOf(tracker==null?0:tracker.events.size()),getString(R.string.metric_markers));stats.addView(recordDistance,new LinearLayout.LayoutParams(0,dp(68),1));stats.addView(recordPoints,new LinearLayout.LayoutParams(0,dp(68),1));stats.addView(recordEvents,new LinearLayout.LayoutParams(0,dp(68),1));p.addView(stats);
-        LinearLayout live=new LinearLayout(this);
-        RecordingSummary.Snapshot liveStats=RecordingSummary.from(recordingStarted,recordedDistance,System.currentTimeMillis());
-        recordElapsed=metric(formatDuration(liveStats.elapsedMs),getString(R.string.metric_duration));
-        recordAverage=metric(String.format(Locale.getDefault(),"%.1f km/h",liveStats.averageKmh),getString(R.string.metric_average));
-        live.addView(recordElapsed,new LinearLayout.LayoutParams(0,dp(66),1));
-        LinearLayout.LayoutParams avgLp=new LinearLayout.LayoutParams(0,dp(66),1);avgLp.leftMargin=dp(8);
-        live.addView(recordAverage,avgLp);p.addView(live);
-        LinearLayout main=new LinearLayout(this);main.setOrientation(LinearLayout.VERTICAL);recordMain=pill(getString(recording?R.string.record_finish:R.string.record_start),recording?RED:accent);recordMain.setOnClickListener(v->{press(v);if(recording)finishRecording();else startRecording();});main.addView(recordMain,new LinearLayout.LayoutParams(-1,dp(60)));LinearLayout flags=new LinearLayout(this);flags.setPadding(0,dp(10),0,0);main.addView(flags);reverseButton=pill(getString(R.string.record_reverse),SURFACE2);twoSidesButton=pill(getString(R.string.record_both_sides),SURFACE2);reverseButton.setOnClickListener(v->addEvent("REVERSE","Marche arrière"));twoSidesButton.setOnClickListener(v->addEvent("TWO_SIDES","2 côtés"));LinearLayout.LayoutParams b1=new LinearLayout.LayoutParams(0,dp(54),1);b1.leftMargin=dp(8);flags.addView(reverseButton,b1);LinearLayout.LayoutParams b2=new LinearLayout.LayoutParams(0,dp(54),1);b2.leftMargin=dp(7);flags.addView(twoSidesButton,b2);p.addView(main);
-        pauseButton=pill(getString(paused?R.string.notification_resume:R.string.notification_pause),SURFACE2);pauseButton.setOnClickListener(v->togglePause());LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(48));pp.topMargin=dp(8);p.addView(pauseButton,pp);setFlagEnabled(recording);TextView info=text(getString(R.string.record_help),12,Typeface.NORMAL,MUTED);info.setPadding(0,dp(17),0,0);p.addView(info);sv.addView(p);return sv;
+        ScrollView sv=new ScrollView(this);sv.setFillViewport(true);LinearLayout p=page("Session","Enregistrement GPS");
+        LinearLayout hero=column();hero.setPadding(dp(18),dp(18),dp(18),dp(16));hero.setBackground(surface(SURFACE,28));
+        recordStatus=text(getString(recording?(paused?R.string.record_status_paused:R.string.record_status_active):R.string.record_status_ready),12,Typeface.BOLD,recording?GREEN:MUTED);
+        recordStatus.setLetterSpacing(.08f);hero.addView(recordStatus);
+        recordDistance=text("",42,Typeface.BOLD,TEXT);recordDistance.setGravity(Gravity.START);
+        setLiveMetric(recordDistance,formatDistance(recordedDistance),"Distance parcourue",42);addSpaced(hero,recordDistance,-2,16);
+        RecordingSummary.Snapshot session=RecordingSummary.from(recordingStarted,recordedDistance,System.currentTimeMillis());
+        LinearLayout live=new LinearLayout(this);recordElapsed=liveMetric(formatDuration(session.elapsedMs),"Durée");
+        recordAverage=liveMetric(String.format(Locale.getDefault(),"%.1f km/h",session.averageKmh),"Vitesse moyenne");
+        live.addView(recordElapsed,new LinearLayout.LayoutParams(0,dp(66),1));addBeside(live,recordAverage,0,dp(66),12,1);addSpaced(hero,live,-2,14);
+        recordMain=pill(getString(recording?R.string.record_finish:R.string.record_start),recording?RED:accent);
+        recordMain.setOnClickListener(v->{press(v);if(recording)finishRecording();else startRecording();});addSpaced(hero,recordMain,64,16);p.addView(hero);
+        LinearLayout counters=new LinearLayout(this);
+        recordPoints=liveMetric(String.valueOf(tracker==null?0:tracker.points.size()),"Points GPS");
+        recordEvents=liveMetric(String.valueOf(tracker==null?0:tracker.events.size()),"Repères");
+        counters.addView(recordPoints,new LinearLayout.LayoutParams(0,dp(72),1));addBeside(counters,recordEvents,0,dp(72),8,1);addSpaced(p,counters,-2,10);
+        p.addView(section("Actions de terrain"));
+        LinearLayout flags=new LinearLayout(this);reverseButton=pill(getString(R.string.record_reverse),SURFACE);twoSidesButton=pill(getString(R.string.record_both_sides),SURFACE);
+        reverseButton.setOnClickListener(v->addEvent("REVERSE","Marche arrière"));twoSidesButton.setOnClickListener(v->addEvent("TWO_SIDES","2 côtés"));
+        flags.addView(reverseButton,new LinearLayout.LayoutParams(0,dp(56),1));addBeside(flags,twoSidesButton,0,dp(56),8,1);p.addView(flags);
+        pauseButton=pill(getString(paused?R.string.notification_resume:R.string.notification_pause),SURFACE2);pauseButton.setOnClickListener(v->togglePause());addSpaced(p,pauseButton,52,10);
+        setFlagEnabled(recording);if(paused){reverseButton.setEnabled(false);twoSidesButton.setEnabled(false);reverseButton.setAlpha(.38f);twoSidesButton.setAlpha(.38f);}
+        TextView mapAction=pill("Afficher la carte",SURFACE);mapAction.setOnClickListener(v->showTab("map",true));addSpaced(p,mapAction,52,10);
+        TextView info=text(getString(R.string.record_help),12,Typeface.NORMAL,MUTED);addSpaced(p,info,-2,14);sv.addView(p);return sv;
     }
 
     private View routesPage(){
-        ScrollView sv=new ScrollView(this);LinearLayout p=page(getString(R.string.tab_routes),store.routeFiles().size()+" tournée(s) • dossiers et parcours");
-        LinearLayout actions=new LinearLayout(this);TextView imp=pill(getString(R.string.routes_import),accent);imp.setOnClickListener(v->{press(v);importGpx();});TextView rec=pill(getString(R.string.routes_new),SURFACE2);rec.setOnClickListener(v->{press(v);showTab("record",true);});TextView folder=pill(getString(R.string.routes_folder),SURFACE2);folder.setOnClickListener(v->{press(v);createFolderDialog();});
-        actions.addView(imp,new LinearLayout.LayoutParams(0,dp(48),1));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,dp(48),1);rp.leftMargin=dp(6);actions.addView(rec,rp);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(0,dp(48),.8f);fp.leftMargin=dp(6);actions.addView(folder,fp);p.addView(actions);
-        EditText search=new EditText(this);search.setHint(getString(R.string.routes_search));search.setHintTextColor(theme.secondaryContent);search.setTextColor(TEXT);search.setTextSize(14);search.setSingleLine(true);search.setPadding(dp(15),0,dp(15),0);search.setBackground(surface(SURFACE,18));LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(-1,dp(48));sl.topMargin=dp(12);p.addView(search,sl);
-        LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);LinearLayout.LayoutParams ll=new LinearLayout.LayoutParams(-1,-2);ll.topMargin=dp(5);p.addView(list,ll);List<File> files=store.routeFiles();renderRoutes(list,files,"");
-        LinearLayout filters=new LinearLayout(this);TextView sort=pill(prefs.getBoolean("routes_sort_name",false)?"Nom A–Z":"Récentes",SURFACE);TextView favOnly=pill(prefs.getBoolean("routes_favorites_only",false)?"Favoris":"Toutes",SURFACE);filters.addView(sort,new LinearLayout.LayoutParams(0,dp(52),1));LinearLayout.LayoutParams filterParams=new LinearLayout.LayoutParams(0,dp(52),1);filterParams.leftMargin=dp(8);filters.addView(favOnly,filterParams);p.addView(filters,p.indexOfChild(list));
+        ScrollView sv=new ScrollView(this);sv.setFillViewport(true);LinearLayout p=page("Bibliothèque",store.routeFiles().size()+" tournées enregistrées");
+        LinearLayout actions=new LinearLayout(this);TextView imp=pill("Importer GPX",accent);imp.setOnClickListener(v->{press(v);importGpx();});
+        actions.addView(imp,new LinearLayout.LayoutParams(0,dp(52),1));
+        TextView folder=actionIcon("folder","Créer un dossier",this::createFolderDialog);addBeside(actions,folder,dp(52),dp(52),8);
+        TextView rec=actionIcon("add","Nouvelle tournée",()->showTab("record",true));addBeside(actions,rec,dp(52),dp(52),8);p.addView(actions);
+        EditText search=searchField(getString(R.string.routes_search));addSpaced(p,search,52,16);
+        LinearLayout filters=new LinearLayout(this);
+        TextView sort=pill(prefs.getBoolean("routes_sort_name",false)?"Nom A–Z":"Récentes",SURFACE);
+        TextView favOnly=pill(prefs.getBoolean("routes_favorites_only",false)?"Favoris":"Toutes",SURFACE);
+        filters.addView(sort,new LinearLayout.LayoutParams(0,dp(48),1));addBeside(filters,favOnly,0,dp(48),8,1);addSpaced(p,filters,-2,8);
+        LinearLayout list=column();addSpaced(p,list,-2,10);List<File> files=store.routeFiles();renderRoutes(list,files,"");
         sort.setOnClickListener(v->{boolean byName=!prefs.getBoolean("routes_sort_name",false);prefs.edit().putBoolean("routes_sort_name",byName).apply();sort.setText(byName?"Nom A–Z":"Récentes");renderRoutes(list,files,search.getText().toString());});
         favOnly.setOnClickListener(v->{boolean fav=!prefs.getBoolean("routes_favorites_only",false);prefs.edit().putBoolean("routes_favorites_only",fav).apply();favOnly.setText(fav?"Favoris":"Toutes");renderRoutes(list,files,search.getText().toString());});
-        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){renderRoutes(list,files,s.toString());}public void afterTextChanged(Editable e){}});sv.addView(p);return sv;
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){renderRoutes(list,files,s.toString());}public void afterTextChanged(Editable e){}});
+        sv.addView(p);return sv;
     }
 
     private void renderRoutes(LinearLayout list,List<File> files,String query){
@@ -284,21 +351,26 @@ public class RoutixActivity extends AppCompatActivity {
     }
 
     private View routeCard(File f,int index){
-        RouteStore.Summary s=store.parse(f);LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(15),dp(14),dp(15),dp(14));card.setBackground(surface(SURFACE,23));card.setElevation(dp(1));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(9);card.setLayoutParams(cp);
-        LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);TextView fav=icon("star");TerrainIcon star=new TerrainIcon("star",store.isFavorite(f)?YELLOW:MUTED);star.setBounds(0,0,dp(22),dp(22));fav.setCompoundDrawables(star,null,null,null);fav.setContentDescription(store.isFavorite(f)?getString(R.string.routes_remove_favourite):getString(R.string.routes_add_favourite));fav.setGravity(Gravity.CENTER);fav.setOnClickListener(v->{press(v);store.setFavorite(f,!store.isFavorite(f));showTab("routes",false);});head.addView(fav,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        LinearLayout names=new LinearLayout(this);names.setOrientation(LinearLayout.VERTICAL);TextView name=text(store.displayName(f),17,Typeface.BOLD,TEXT);name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);names.addView(name);String folder=folderStore.folderOf(f);String source=f.getName().startsWith("Import_")?"IMPORT GPX":"TERRAIN ROUTIX";names.addView(text((folder.isEmpty()?"RACINE":folder.toUpperCase(Locale.ROOT))+" • "+formatDate(f.lastModified())+" • "+source,10,Typeface.NORMAL,MUTED));head.addView(names,new LinearLayout.LayoutParams(0,-2,1));TextView more=icon("•••");more.setOnClickListener(v->{press(v);routeMenu(f,s);});head.addView(more,new LinearLayout.LayoutParams(dp(48),dp(48)));card.addView(head);
-        RoutePreviewView preview=new RoutePreviewView(this);preview.setPoints(s.points);preview.setClipToOutline(true);preview.setBackground(surface(SURFACE2,18));LinearLayout.LayoutParams pv=new LinearLayout.LayoutParams(-1,dp(110));pv.topMargin=dp(10);card.addView(preview,pv);
-        LinearLayout stats=new LinearLayout(this);stats.setPadding(0,dp(10),0,dp(9));stats.addView(summaryStat("DISTANCE",formatDistance(s.distanceM)),new LinearLayout.LayoutParams(0,-2,1));stats.addView(summaryStat("DURÉE",formatDuration(s.durationMs)),new LinearLayout.LayoutParams(0,-2,1));stats.addView(summaryStat("POINTS",String.valueOf(s.points.size())),new LinearLayout.LayoutParams(0,-2,1));stats.addView(summaryStat("REPÈRES",String.valueOf(s.events.size())),new LinearLayout.LayoutParams(0,-2,1));card.addView(stats);
-        LinearLayout a=new LinearLayout(this);TextView guide=pill(getString(R.string.action_start),accent);guide.setOnClickListener(v->{press(v);startGuidance(s);});TextView plan=pill("Plan",SURFACE2);plan.setOnClickListener(v->{press(v);PrintablePlan.open(this,s,store.displayName(f));});a.addView(guide,new LinearLayout.LayoutParams(0,dp(52),1.2f));LinearLayout.LayoutParams p1=new LinearLayout.LayoutParams(0,dp(52),.8f);p1.leftMargin=dp(6);a.addView(plan,p1);card.addView(a);
-        TextView details=pill(getString(R.string.routes_view),SURFACE2);details.setOnClickListener(v->{detailFile=f;showTab("detail",true);});LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,dp(52));dl.topMargin=dp(8);card.addView(details,dl);
-        card.setOnLongClickListener(v->{if(folderStore.folders().isEmpty()){moveRouteDialog(f);return true;}android.content.ClipData clip=android.content.ClipData.newPlainText("Tournée",store.displayName(f));return v.startDragAndDrop(clip,new View.DragShadowBuilder(v),f,0);});animateCard(card,index);return card;
+        RouteStore.Summary s=store.parse(f);LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);card.setPadding(dp(9),dp(9),dp(6),dp(9));
+        card.setBackground(surface(SURFACE,18));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(8);card.setLayoutParams(cp);
+        RoutePreviewView preview=new RoutePreviewView(this);preview.setPoints(s.points);preview.setBackground(surface(SURFACE2,16));preview.setClipToOutline(true);
+        card.addView(preview,new LinearLayout.LayoutParams(dp(82),dp(90)));
+        LinearLayout labels=column();labels.setPadding(dp(12),0,dp(4),0);
+        TextView name=text(store.displayName(f),16,Typeface.BOLD,TEXT);name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(name);
+        TextView distance=text(formatDistance(s.distanceM)+"  ·  "+formatDuration(s.durationMs),13,Typeface.BOLD,TEXT);addSpaced(labels,distance,-2,5);
+        TextView sub=text((store.isFavorite(f)?"★  ":"")+s.events.size()+" repères",11,Typeface.NORMAL,MUTED);addSpaced(labels,sub,-2,3);
+        card.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        TextView more=actionIcon("menu","Actions de "+store.displayName(f),()->routeMenu(f,s));card.addView(more,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        card.setOnClickListener(v->{detailFile=f;showTab("detail",true);});
+        card.setOnLongClickListener(v->{if(folderStore.folders().isEmpty()){moveRouteDialog(f);return true;}android.content.ClipData clip=android.content.ClipData.newPlainText("Tournée",store.displayName(f));return v.startDragAndDrop(clip,new View.DragShadowBuilder(v),f,0);});
+        animateCard(card,index);return card;
     }
 
     private View routeDetailPage(File file){
         RouteStore.Summary route=store.parse(file);ScrollView scroll=new ScrollView(this);
         LinearLayout page=page(store.displayName(file),formatDistance(route.distanceM)+" · "+formatDuration(route.durationMs));
-        TextView back=pill(getString(R.string.routes_all),SURFACE2);back.setOnClickListener(v->showTab("routes",true));page.addView(back,new LinearLayout.LayoutParams(-1,dp(52)));
-        RoutePreviewView preview=new RoutePreviewView(this);preview.setPoints(route.points);LinearLayout.LayoutParams previewLayout=new LinearLayout.LayoutParams(-1,dp(200));previewLayout.topMargin=dp(16);page.addView(preview,previewLayout);
+        LinearLayout tools=new LinearLayout(this);TextView back=pill("‹  Bibliothèque",SURFACE);back.setOnClickListener(v->showTab("routes",true));tools.addView(back,new LinearLayout.LayoutParams(0,dp(48),1));TextView fav=actionIcon("star",store.isFavorite(file)?"Retirer des favoris":"Ajouter aux favoris",()->{store.setFavorite(file,!store.isFavorite(file));showTab("detail",false);});addBeside(tools,fav,dp(48),dp(48),8);page.addView(tools);
+        RoutePreviewView preview=new RoutePreviewView(this);preview.setPoints(route.points);preview.setBackground(surface(SURFACE2,28));preview.setClipToOutline(true);LinearLayout.LayoutParams previewLayout=new LinearLayout.LayoutParams(-1,dp(240));previewLayout.topMargin=dp(16);page.addView(preview,previewLayout);
         page.addView(section(getString(R.string.routes_ready)));TextView start=pill(getString(R.string.routes_guide),accent);start.setOnClickListener(v->startGuidance(route));page.addView(start,new LinearLayout.LayoutParams(-1,dp(58)));
         menu(page,getString(R.string.routes_plan),route.events.size()+" repères · "+route.points.size()+" points",()->PrintablePlan.open(this,route,store.displayName(file)));menu(page,getString(R.string.routes_improve),getString(R.string.routes_reorder_help),()->improveRoute(file,route));
         StreetPassageStore.Insight insight=new StreetPassageStore(this).read(file.getName());
@@ -353,16 +425,22 @@ public class RoutixActivity extends AppCompatActivity {
     }
 
     private View morePage(){
-        ScrollView sv=new ScrollView(this);LinearLayout p=page(getString(R.string.screen_more),"");
-        menu(p,getString(R.string.screen_stats),"",()->showTab("stats",true));
-        menu(p,getString(R.string.screen_settings),"",()->showTab("settings",true));
-        menu(p,getString(R.string.menu_offline),"",this::offlineMenu);
-        menu(p,getString(R.string.screen_gpx),"",()->showTab("gpxlab",true));
-        menu(p,getString(R.string.menu_updates),"",this::updateMenu);
-        menu(p,getString(R.string.menu_diagnostics),"",this::exportDiagnostics);
-        menu(p,getString(R.string.menu_privacy),"",()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://1337detailing.github.io/Routix/privacy.html"))));
+        ScrollView sv=new ScrollView(this);sv.setFillViewport(true);LinearLayout p=page("Espace","Ton environnement de travail");
+        LinearLayout banner=column();banner.setPadding(dp(18),dp(20),dp(18),dp(18));banner.setBackground(surface(accent,28));
+        TextView brand=text("routix.",38,Typeface.BOLD,TEXT);brand.setTextColor(RoutixTheme.ink(accent));brand.setLetterSpacing(-.05f);banner.addView(brand);
+        TextView edition=text(RoutixTheme.DESIGN_REVISION,12,Typeface.BOLD,TEXT);edition.setTextColor(RoutixTheme.ink(accent));edition.setLetterSpacing(.16f);banner.addView(edition);
+        TextView open=pill("Personnaliser",SURFACE);open.setOnClickListener(v->{settingsCategory="";showTab("settings",true);});addSpaced(banner,open,52,18);p.addView(banner);
+        p.addView(section("Outils"));
+        menu(p,getString(R.string.screen_stats),"Historique et activité",()->showTab("stats",true));
+        menu(p,getString(R.string.menu_offline),"Télécharger et gérer les régions",this::offlineMenu);
+        menu(p,getString(R.string.screen_gpx),"Analyser un parcours",()->showTab("gpxlab",true));
+        p.addView(section("Application"));
+        menu(p,getString(R.string.menu_updates),"Version et installation",this::updateMenu);
+        menu(p,getString(R.string.menu_diagnostics),"Exporter un rapport",this::exportDiagnostics);
+        menu(p,getString(R.string.menu_privacy),"Données et confidentialité",()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://1337detailing.github.io/Routix/privacy.html"))));
         sv.addView(p);return sv;
     }
+
     private View statsPage(){
         ScrollView sv=new ScrollView(this);LinearLayout p=page(getString(R.string.screen_stats),"");
         List<SessionStatsStore.Entry> entries=new SessionStatsStore(prefs).entries();
@@ -382,8 +460,8 @@ public class RoutixActivity extends AppCompatActivity {
     }
     private void menu(LinearLayout p,String title,String subtitle,Runnable action){LinearLayout row=settingsRow(title,subtitle);row.setMinimumHeight(dp(64));row.setOnClickListener(v->action.run());p.addView(row);}
     private View settingsPage(){
-        ScrollView sv=new ScrollView(this);LinearLayout p=page(getString(R.string.screen_settings),"");
-        EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Rechercher un réglage");search.setHintTextColor(MUTED);search.setTextColor(TEXT);search.setPadding(dp(16),0,dp(16),0);search.setBackground(surface(SURFACE,24));p.addView(search,new LinearLayout.LayoutParams(-1,dp(56)));
+        ScrollView sv=new ScrollView(this);sv.setFillViewport(true);LinearLayout p=page("Réglages","Configuration de Routix");
+        EditText search=searchField("Rechercher un réglage");addSpaced(p,search,54,4);
         p.addView(section("Profils"));
         menu(p,"Profils de réglages","Sauvegarder et basculer",this::profilesMenu);
         p.addView(section("Apparence"));
@@ -442,25 +520,48 @@ public class RoutixActivity extends AppCompatActivity {
         menu(extra,getString(R.string.menu_background_gps),"",this::openBackgroundGpsSettings);
          menu(extra,getString(R.string.menu_battery),"",this::openBatterySettings);
          menu(extra,getString(R.string.menu_diagnostics),"",this::exportDiagnostics);p.addView(extra);
-        search.addTextChangedListener(new TextWatcher(){
-            public void beforeTextChanged(CharSequence v,int st,int c,int a){}
-            public void onTextChanged(CharSequence v,int st,int before,int count){
-                String query=v.toString().trim().toLowerCase(Locale.ROOT);
-                for(int i=2;i<p.getChildCount();i++){
-                    View child=p.getChildAt(i);
-                    if(child==extra){
-                        boolean has=false;
-                        for(int j=0;j<extra.getChildCount();j++){
-                            View row=extra.getChildAt(j);boolean match=matchesSetting(row,query);
-                            row.setVisibility(match?View.VISIBLE:View.GONE);has|=match;
-                        }
-                        extra.setVisibility(has?View.VISIBLE:View.GONE);
-                    }else child.setVisibility(matchesSetting(child,query)?View.VISIBLE:View.GONE);
-                }
+        // Move the existing setting controls into actual category pages, retaining their callbacks.
+        List<String> categories=new ArrayList<>();List<LinearLayout> groups=new ArrayList<>();
+        int first=p.indexOfChild(search)+1;LinearLayout group=null;
+        while(p.getChildCount()>first){
+            View child=p.getChildAt(first);p.removeViewAt(first);
+            if("signal.section".equals(child.getTag())){
+                categories.add(((TextView)child).getText().toString());group=column();groups.add(group);
+            }else if(group!=null){
+                if(child==extra){while(extra.getChildCount()>0){View item=extra.getChildAt(0);extra.removeViewAt(0);group.addView(item);}}
+                else group.addView(child);
             }
-            public void afterTextChanged(Editable v){}
-        });
-        sv.addView(p);return sv;}
+        }
+        LinearLayout results=column();addSpaced(p,results,-2,10);
+        Runnable render=()->renderSettingsGroups(results,categories,groups,search.getText().toString());
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence v,int st,int c,int a){}public void onTextChanged(CharSequence v,int st,int before,int count){render.run();}public void afterTextChanged(Editable v){}});
+        render.run();sv.addView(p);return sv;
+    }
+    private void renderSettingsGroups(LinearLayout out,List<String> categories,List<LinearLayout> groups,String value){
+        out.removeAllViews();String query=value.trim().toLowerCase(Locale.ROOT);
+        if(query.isEmpty()&&settingsCategory.isEmpty()){
+            for(int i=0;i<categories.size();i++){
+                final String category=categories.get(i);LinearLayout row=settingsRow(category,groups.get(i).getChildCount()+" options");
+                row.setOnClickListener(v->{settingsCategory=category;renderSettingsGroups(out,categories,groups,"");});out.addView(row);
+            }
+            return;
+        }
+        if(query.isEmpty()){
+            TextView back=pill("‹  Toutes les catégories",SURFACE);back.setOnClickListener(v->{settingsCategory="";renderSettingsGroups(out,categories,groups,"");});
+            out.addView(back,new LinearLayout.LayoutParams(-1,dp(48)));
+        }
+        int shown=0;
+        for(int i=0;i<categories.size();i++){
+            String name=categories.get(i);LinearLayout group=groups.get(i);
+            boolean categoryMatch=name.toLowerCase(Locale.ROOT).contains(query);
+            if(query.isEmpty()&&!settingsCategory.equals(name))continue;
+            boolean found=false;
+            for(int j=0;j<group.getChildCount();j++){View row=group.getChildAt(j);boolean match=query.isEmpty()||categoryMatch||matchesSetting(row,query);row.setVisibility(match?View.VISIBLE:View.GONE);found|=match;}
+            if(found){shown++;out.addView(section(name));out.addView(group);}
+        }
+        if(shown==0)out.addView(infoCard("Aucun résultat","Essaie un autre terme."));
+    }
+
     private void profilesMenu(){
         SettingsProfiles profiles=new SettingsProfiles(prefs);List<String> names=profiles.names();
         List<String> options=new ArrayList<>();options.add("Enregistrer les réglages actuels");options.addAll(names);
@@ -590,9 +691,25 @@ public class RoutixActivity extends AppCompatActivity {
 
     private View choiceRow(String title,String key,int[] values,String[] labels,int def,Runnable changed){int cur=prefs.getInt(key,def),idx=0;for(int i=0;i<values.length;i++)if(values[i]==cur){idx=i;break;}final int selected=idx;LinearLayout row=settingsRow(title,labels[selected]);row.setOnClickListener(v->new RoutixDialogs.Builder(this).setTitle(title).setSingleChoiceItems(labels,selected,(d,w)->{prefs.edit().putInt(key,values[w]).apply();d.dismiss();if(changed!=null)changed.run();showTab("settings",false);}).show());return row;}
     private View stringChoiceRow(String title,String key,String[] values,String[] labels,String def,Runnable changed){String cur=prefs.getString(key,def);int found=0;for(int i=0;i<values.length;i++)if(values[i].equals(cur)){found=i;break;}final int idx=found;LinearLayout row=settingsRow(title,labels[idx]);row.setOnClickListener(v->new RoutixDialogs.Builder(this).setTitle(title).setSingleChoiceItems(labels,idx,(d,w)->{prefs.edit().putString(key,values[w]).apply();d.dismiss();if(changed!=null)changed.run();showTab("settings",false);}).show());return row;}
-    private LinearLayout settingsRow(String title,String value){LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(14),dp(12),dp(12),dp(12));row.setMinimumHeight(dp(RoutixTheme.TAP_MIN));row.setBackground(surface(SURFACE,20));LinearLayout tx=new LinearLayout(this);tx.setOrientation(LinearLayout.VERTICAL);tx.addView(text(title,14,Typeface.BOLD,TEXT));if(value!=null&&!value.trim().isEmpty())tx.addView(text(value,13,Typeface.NORMAL,MUTED));row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));TextView arrow=text("",18,Typeface.BOLD,MUTED);TerrainIcon chevron=new TerrainIcon("chevron",MUTED);chevron.setBounds(0,0,dp(18),dp(18));arrow.setCompoundDrawables(chevron,null,null,null);arrow.setGravity(Gravity.CENTER);row.addView(arrow,new LinearLayout.LayoutParams(dp(28),dp(34)));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);row.setLayoutParams(lp);return row;}
-    private View toggleRow(String title,String sub,String key,boolean def,Runnable changed){LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(14),dp(12),dp(12),dp(12));row.setMinimumHeight(dp(RoutixTheme.TAP_MIN));row.setBackground(surface(SURFACE,20));LinearLayout tx=new LinearLayout(this);tx.setOrientation(LinearLayout.VERTICAL);tx.addView(text(title,14,Typeface.BOLD,TEXT));if(sub!=null&&!sub.isEmpty())tx.addView(text(sub,11,Typeface.NORMAL,MUTED));row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));TextView state=toggleCapsule(prefs.getBoolean(key,def));row.addView(state,new LinearLayout.LayoutParams(dp(54),dp(32)));row.setOnClickListener(v->{press(v);boolean on=!prefs.getBoolean(key,def);prefs.edit().putBoolean(key,on).apply();state.setText(on?"OUI":"NON");state.setTextColor(on?theme.onAccent():MUTED);state.setBackground(surface(on?accent:SURFACE2,16));if(changed!=null)changed.run();});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);row.setLayoutParams(lp);return row;}
-    private TextView toggleCapsule(boolean on){TextView t=text(on?"OUI":"NON",10,Typeface.BOLD,on?theme.onAccent():MUTED);t.setTextColor(on?theme.onAccent():MUTED);t.setGravity(Gravity.CENTER);t.setBackground(surface(on?accent:SURFACE2,16));return t;}
+    private LinearLayout settingsRow(String title,String value){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(14),dp(13),dp(12),dp(13));row.setMinimumHeight(dp(64));row.setBackground(surface(SURFACE,18));
+        LinearLayout labels=column();labels.addView(text(title,15,Typeface.BOLD,TEXT));if(value!=null&&!value.trim().isEmpty())addSpaced(labels,text(value,12,Typeface.NORMAL,MUTED),-2,4);
+        row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));TextView arrow=actionIcon("chevron",null,null);arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(arrow,new LinearLayout.LayoutParams(dp(34),dp(34)));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);row.setLayoutParams(lp);return row;
+    }
+    private View toggleRow(String title,String sub,String key,boolean def,Runnable changed){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(14),dp(12),dp(12),dp(12));row.setMinimumHeight(dp(64));row.setBackground(surface(SURFACE,18));
+        LinearLayout labels=column();labels.addView(text(title,15,Typeface.BOLD,TEXT));if(sub!=null&&!sub.isEmpty())addSpaced(labels,text(sub,12,Typeface.NORMAL,MUTED),-2,3);
+        row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        androidx.appcompat.widget.SwitchCompat state=new androidx.appcompat.widget.SwitchCompat(this);
+        state.setContentDescription(title);state.setShowText(false);state.setChecked(prefs.getBoolean(key,def));
+        state.setThumbTintList(android.content.res.ColorStateList.valueOf(theme.light()?Color.WHITE:theme.text));
+        state.setTrackTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{accent,theme.overlay0}));
+        row.addView(state,new LinearLayout.LayoutParams(dp(58),dp(48)));
+        state.setOnCheckedChangeListener((button,on)->{prefs.edit().putBoolean(key,on).apply();if(changed!=null)changed.run();});
+        row.setOnClickListener(v->state.setChecked(!state.isChecked()));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);row.setLayoutParams(lp);return row;
+    }
 
     private void startRecording(){if(tracker==null||!tracker.beginRecording()){ensureLocation();toast(getString(R.string.record_wait_location));return;}successPulse(recordMain);toast(getString(R.string.record_started));showTab("record",true);}
     private void finishRecording(){if(tracker==null||tracker.points.size()<2){toast(getString(R.string.record_not_enough));return;}toast(getString(R.string.record_saving));tracker.finish(f->{if(isDestroyed())return;toast(f==null?getString(R.string.record_save_failed):getString(R.string.record_saved));showTab(f==null?"record":"routes",true);});}
@@ -757,24 +874,62 @@ public class RoutixActivity extends AppCompatActivity {
     };
     private void syncTracking(){if(tracker==null||!tracker.ready||isDestroyed())return;boolean changed=recording!=tracker.recording||paused!=tracker.paused||guiding!=(tracker.guidance!=null);recording=tracker.recording;paused=tracker.paused;recordingStarted=tracker.started;recordedDistance=tracker.distance;guiding=tracker.guidance!=null;guidingRoute=tracker.route;guidance=tracker.guidance;
         // Copy only the counters into the existing recording UI; service owns the point lists.
-        if(recordDistance!=null)recordDistance.setText(formatDistance(recordedDistance)+"\nDISTANCE");
+        if(recordDistance!=null)setLiveMetric(recordDistance,formatDistance(recordedDistance),"Distance parcourue",42);
         RecordingSummary.Snapshot session=RecordingSummary.from(recordingStarted,recordedDistance,System.currentTimeMillis());
-        if(recordElapsed!=null)recordElapsed.setText(formatDuration(session.elapsedMs)+"\n"+getString(R.string.metric_duration));
-        if(recordAverage!=null)recordAverage.setText(String.format(Locale.getDefault(),"%.1f km/h",session.averageKmh)+"\n"+getString(R.string.metric_average));
-        updateGpsStatus();if(recordPoints!=null)recordPoints.setText(tracker.points.size()+"\nPOINTS");if(recordEvents!=null)recordEvents.setText(tracker.events.size()+"\nREPÈRES");
+        if(recordElapsed!=null)setLiveMetric(recordElapsed,formatDuration(session.elapsedMs),"Durée",23);
+        if(recordAverage!=null)setLiveMetric(recordAverage,String.format(Locale.getDefault(),"%.1f km/h",session.averageKmh),"Vitesse moyenne",23);
+        updateGpsStatus();if(recordPoints!=null)setLiveMetric(recordPoints,String.valueOf(tracker.points.size()),"Points GPS",23);if(recordEvents!=null)setLiveMetric(recordEvents,String.valueOf(tracker.events.size()),"Repères",23);
         if(changed)showTab(selectedTab,false);if(recordMain!=null)recordMain.setEnabled(!tracker.saving);drawRecordingTrace();if(tracker.location!=null)onLocationChanged(tracker.location);else if(guiding)drawRemaining(tracker.guidanceState);applyRuntimePrefs();
         if(!recoveryOffered){recoveryOffered=true;if(!recording&&store.hasDraft())offerDraftRecovery();}
     }
 
     private ScrollView scrollPanel(View panel){ScrollView scroll=new ScrollView(this);scroll.addView(panel);return scroll;}
-    private LinearLayout page(String title,String sub){LinearLayout p=new LinearLayout(this);p.setOrientation(LinearLayout.VERTICAL);int pad=prefs.getBoolean("compact_ui",false)?14:24;p.setPadding(dp(pad),dp(prefs.getBoolean("compact_ui",false)?12:24),dp(pad),dp(28));p.addView(text(title,30,Typeface.BOLD,TEXT));if(sub!=null&&!sub.trim().isEmpty()){TextView s=text(sub,13,Typeface.NORMAL,MUTED);s.setPadding(0,dp(4),0,dp(14));p.addView(s);}return p;}
-    private TextView section(String s){TextView t=text(s.toUpperCase(Locale.ROOT),10,Typeface.BOLD,accent);t.setPadding(0,dp(20),0,dp(8));return t;}
+    private LinearLayout column(){LinearLayout p=new LinearLayout(this);p.setOrientation(LinearLayout.VERTICAL);return p;}
+    private void addSpaced(LinearLayout parent,View child,int height,int space){
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,height<0?height:dp(height));lp.topMargin=dp(space);parent.addView(child,lp);
+    }
+    private void addBeside(LinearLayout row,View child,int width,int height,int gap){addBeside(row,child,width,height,gap,0);}
+    private void addBeside(LinearLayout row,View child,int width,int height,int gap,float weight){
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(width,height,weight);lp.leftMargin=dp(gap);row.addView(child,lp);
+    }
+    private TextView actionIcon(String kind,String label,Runnable action){
+        TextView t=text("",16,Typeface.BOLD,TEXT);t.setGravity(Gravity.CENTER);
+        TerrainIcon glyph=new TerrainIcon(kind,TEXT);glyph.setBounds(0,0,dp(22),dp(22));
+        t.setCompoundDrawables(null,glyph,null,null);t.setBackground(surface(SURFACE,18));t.setContentDescription(label);
+        if(action!=null)t.setOnClickListener(v->{press(v);action.run();});return t;
+    }
+    private EditText searchField(String hint){
+        EditText search=new EditText(this);search.setHint(hint);search.setHintTextColor(MUTED);search.setTextColor(TEXT);search.setTextSize(14);search.setSingleLine(true);
+        search.setPadding(dp(14),0,dp(14),0);search.setBackground(surface(SURFACE,18));TerrainIcon glyph=new TerrainIcon("search",MUTED);
+        glyph.setBounds(0,0,dp(20),dp(20));search.setCompoundDrawables(glyph,null,null,null);search.setCompoundDrawablePadding(dp(10));return search;
+    }
+    private TextView liveMetric(String value,String label){
+        TextView t=text("",23,Typeface.BOLD,TEXT);t.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);t.setPadding(dp(12),dp(4),dp(8),dp(4));t.setBackground(surface(SURFACE2,18));setLiveMetric(t,value,label,23);return t;
+    }
+    private void setLiveMetric(TextView target,String value,String label,int size){
+        String combined=value+"\n"+label;if(combined.contentEquals(target.getText()))return;
+        android.text.SpannableString span=new android.text.SpannableString(combined);
+        span.setSpan(new android.text.style.AbsoluteSizeSpan(Math.round(RoutixTheme.textSize(prefs,size)),true),0,value.length(),0);
+        span.setSpan(new android.text.style.AbsoluteSizeSpan(Math.round(RoutixTheme.textSize(prefs,11)),true),value.length()+1,combined.length(),0);
+        span.setSpan(new android.text.style.ForegroundColorSpan(MUTED),value.length()+1,combined.length(),0);
+        target.setText(span);target.setContentDescription(value+" "+label);
+    }
+    private LinearLayout page(String title,String sub){
+        LinearLayout p=column();int pad=prefs.getBoolean("compact_ui",false)?12:18;
+        p.setPadding(dp(pad),dp(18),dp(pad),dp(28));
+        TextView word=text("ROUTIX  /  SIGNAL",10,Typeface.BOLD,theme.readable(accent));word.setLetterSpacing(.15f);p.addView(word);
+        TextView heading=text(title,36,Typeface.BOLD,TEXT);heading.setLetterSpacing(-.045f);addSpaced(p,heading,-2,8);
+        if(sub!=null&&!sub.trim().isEmpty()){TextView secondary=text(sub,14,Typeface.NORMAL,MUTED);addSpaced(p,secondary,-2,4);}
+        View space=new View(this);p.addView(space,new LinearLayout.LayoutParams(-1,dp(18)));return p;
+    }
+    private TextView section(String s){TextView t=text(s,13,Typeface.BOLD,MUTED);t.setPadding(dp(2),dp(20),0,dp(8));t.setLetterSpacing(.04f);t.setTag("signal.section");return t;}
+
     private TextView text(String s,float size,int style,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(RoutixTheme.textSize(prefs,size));t.setTextColor(theme.readable(color));t.setTypeface(RoutixTheme.typeface(prefs,style));t.setIncludeFontPadding(false);t.setLineSpacing(dp(2),1);return t;}
     private TextView pill(String s,int color){TextView t=text(s,13,Typeface.BOLD,(color==accent||color==GREEN||color==PEACH||color==RED)?RoutixTheme.ink(color):TEXT);t.setTextColor((color==accent||color==GREEN||color==PEACH||color==RED)?RoutixTheme.ink(color):TEXT);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(52));t.setPadding(dp(8),dp(8),dp(8),dp(8));t.setMaxLines(2);androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(t,Math.round(RoutixTheme.textSize(prefs,11)),Math.round(RoutixTheme.textSize(prefs,15)),1,android.util.TypedValue.COMPLEX_UNIT_SP);t.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(theme.tint(accent)),surface(color,RoutixTheme.CORNER),null));return t;}
     private TextView compactMetric(String value,String label){TextView t=text(value+"\n"+label,13,Typeface.BOLD,TEXT);t.setGravity(Gravity.CENTER);t.setMaxLines(2);t.setBackground(surface(SURFACE2,14));return t;}
     private TextView metric(String value,String label){TextView t=text(value+"\n"+label,13,Typeface.BOLD,TEXT);t.setGravity(Gravity.CENTER);t.setBackground(surface(SURFACE,20));return t;}
     private TextView bigMetric(String value,String label,int color){TextView t=text(value+"\n"+label,18,Typeface.BOLD,TEXT);t.setGravity(Gravity.CENTER);t.setBackground(surface(theme.tint(color),24));return t;}
-    private TextView icon(String s){TextView t=text("",19,Typeface.BOLD,TEXT);t.setGravity(Gravity.CENTER);t.setPadding(dp(13),dp(13),dp(13),dp(13));String kind="◎".equals(s)?"locate":("↑".equals(s)||"N".equals(s))?"north":"more";TerrainIcon glyph=new TerrainIcon(kind,TEXT);glyph.setBounds(0,0,dp(22),dp(22));t.setCompoundDrawables(glyph,null,null,null);t.setBackground(surface(SURFACE2,12));return t;}
+    private TextView icon(String s){TextView t=text("",19,Typeface.BOLD,TEXT);t.setGravity(Gravity.CENTER);t.setPadding(dp(13),dp(13),dp(13),dp(13));String kind="◎".equals(s)?"locate":("↑".equals(s)||"N".equals(s))?"north":"star".equals(s)?"star":"menu";TerrainIcon glyph=new TerrainIcon(kind,TEXT);glyph.setBounds(0,0,dp(22),dp(22));t.setCompoundDrawables(glyph,null,null,null);t.setBackground(surface(SURFACE2,12));return t;}
 
     private TextView infoCard(String title,String body){TextView t=text(title+"\n"+body,12,Typeface.NORMAL,MUTED);t.setPadding(dp(14),dp(12),dp(14),dp(12));t.setBackground(surface(SURFACE,20));return t;}
     private View stage(String number,String title,String sub,int color){LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(12),dp(10),dp(12),dp(10));r.setBackground(surface(SURFACE,18));TextView n=text(number,12,Typeface.BOLD,color);n.setGravity(Gravity.CENTER);n.setBackground(surface(SURFACE2,14));r.addView(n,new LinearLayout.LayoutParams(dp(42),dp(42)));LinearLayout tx=new LinearLayout(this);tx.setOrientation(LinearLayout.VERTICAL);tx.setPadding(dp(11),0,0,0);tx.addView(text(title,13,Typeface.BOLD,TEXT));tx.addView(text(sub,11,Typeface.NORMAL,MUTED));r.addView(tx,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(7);r.setLayoutParams(lp);return r;}
@@ -809,7 +964,17 @@ public class RoutixActivity extends AppCompatActivity {
         }
     }
     private void applyRuntimePrefs(){boolean saver=prefs.getBoolean("battery_saver",true);if((recording||guiding)&&!saver&&prefs.getBoolean("keep_screen",false))getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(headerSpeed!=null)headerSpeed.setVisibility(prefs.getBoolean("show_speed",true)?View.VISIBLE:View.GONE);}
-    private void positionChrome(){if(root==null||topBar==null||dock==null||contentHost==null)return;boolean compact=guiding&&"map".equals(selectedTab);int top=systemTop+dp(compact?4:8),bottom=systemBottom+dp(compact?4:8),topH=dp(60),dockH=dp(64);FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-1,topH,Gravity.TOP);hp.setMargins(dp(10),top,dp(10),0);topBar.setLayoutParams(hp);FrameLayout.LayoutParams dpv=new FrameLayout.LayoutParams(-1,dockH,Gravity.BOTTOM);dpv.setMargins(dp(10),0,dp(10),bottom);dock.setLayoutParams(dpv);if(modern!=null)modern.inset(top+topH);if(mapAttribution!=null){FrameLayout.LayoutParams ml=new FrameLayout.LayoutParams(-2,dp(22),Gravity.BOTTOM|Gravity.START);ml.setMargins(dp(12),0,0,bottom+dockH+dp(10));mapAttribution.setLayoutParams(ml);}if("map".equals(selectedTab)){FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);cp.setMargins(dp(compact?6:10),0,dp(compact?6:10),bottom+dockH+dp(compact?5:8));contentHost.setLayoutParams(cp);}else{FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-1,-1);cp.setMargins(0,systemTop+dp(8),0,bottom+dockH+dp(8));contentHost.setLayoutParams(cp);}}
+    private void positionChrome(){
+        if(root==null||topBar==null||dock==null||contentHost==null)return;
+        boolean mapMode="map".equals(selectedTab);int top=systemTop+dp(8),bottom=systemBottom,topH=dp(62),dockH=dp(66);
+        FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-1,topH,Gravity.TOP);hp.setMargins(dp(12),top,dp(12),0);topBar.setLayoutParams(hp);
+        FrameLayout.LayoutParams nav=new FrameLayout.LayoutParams(-1,dockH,Gravity.BOTTOM);nav.setMargins(0,0,0,bottom);dock.setLayoutParams(nav);
+        if(modern!=null)modern.inset(top+topH);
+        if(mapAttribution!=null){FrameLayout.LayoutParams ml=new FrameLayout.LayoutParams(-2,dp(20),Gravity.TOP|Gravity.START);ml.setMargins(dp(12),top+topH+dp(5),0,0);mapAttribution.setLayoutParams(ml);}
+        FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-1,mapMode?-2:-1,mapMode?Gravity.BOTTOM:Gravity.TOP);
+        if(mapMode)cp.setMargins(dp(12),top+topH+dp(4),dp(12),bottom+dockH+dp(10));else cp.setMargins(0,systemTop,0,bottom+dockH);
+        contentHost.setLayoutParams(cp);
+    }
 
     private void createModernMap(){if(modern!=null)return;renderedTracePoints=-1;modern=new ModernMapController(this,root,createPositionIcon(prefs.getString("position_icon","Camion")),mapState);modern.onStart();modern.heading(headingUp);modern.setVisible(!offline&&"map".equals(selectedTab));positionChrome();}
     @Override protected void onStart(){super.onStart();if(modern==null)createModernMap();else modern.onStart();bound=bindService(new Intent(this,TrackingService.class),connection,BIND_AUTO_CREATE);}
@@ -818,6 +983,7 @@ public class RoutixActivity extends AppCompatActivity {
     @Override protected void onStop(){visible=false;if(tracker!=null)tracker.observe(null);if(bound){unbindService(connection);bound=false;tracker=null;}if(modern!=null)modern.onStop();super.onStop();}
     @Override @Deprecated public void onBackPressed(){
         if(!"map".equals(selectedTab)){
+            if("settings".equals(selectedTab)&&!settingsCategory.isEmpty()){settingsCategory="";showTab("settings",true);return;}
             String previous="detail".equals(selectedTab)?"routes":
                 ("settings".equals(selectedTab)||"stats".equals(selectedTab)||
                  "gpxlab".equals(selectedTab))?"more":"map";

@@ -42,12 +42,13 @@ public final class OnboardingActivity extends AppCompatActivity {
         LinearLayout page=new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand=label("ROUTIX  /  SIGNAL",12,Typeface.BOLD,theme.readable(theme.accent));brand.setLetterSpacing(.17f);
         page.setPadding(dp(RoutixTheme.CORNER_LARGE),dp(RoutixTheme.CORNER_LARGE),
             dp(RoutixTheme.CORNER_LARGE),dp(RoutixTheme.CORNER_LARGE));
 
         View illustration=new LocationSymbol(this);
         illustration.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        page.addView(illustration,new LinearLayout.LayoutParams(dp(96),dp(96)));
+        page.addView(brand);add(page,illustration,20);illustration.getLayoutParams().height=dp(190);illustration.setBackground(RoutixTheme.surface(theme,theme.surface0,28,getResources().getDisplayMetrics().density));illustration.setClipToOutline(true);
 
         TextView permission=label(getString(R.string.permission_location_title),32,Typeface.BOLD,theme.text);
         add(page,permission,RoutixTheme.CORNER_LARGE);
@@ -59,7 +60,7 @@ public final class OnboardingActivity extends AppCompatActivity {
 
         action=new Button(this);
         action.setAllCaps(false);
-        action.setTextSize(17);
+        action.setTextSize(18);
         action.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         action.setTextColor(theme.onAccent());
         action.setMinHeight(dp(56));
@@ -67,7 +68,7 @@ public final class OnboardingActivity extends AppCompatActivity {
         action.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(theme.tint(theme.accent)),
             RoutixTheme.surface(theme,theme.accent,RoutixTheme.CORNER,getResources().getDisplayMetrics().density),null));
-        action.setOnClickListener(v->{v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);requestLocation();});
+        action.setOnClickListener(v->{if(prefs.getBoolean("haptics",true))v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);requestLocation();});
         add(page,action,RoutixTheme.CORNER_LARGE);
         if(savedState==null&&RoutixTheme.motion(prefs)){
             page.setAlpha(0f);page.setTranslationY(dp(12));
@@ -146,15 +147,15 @@ public final class OnboardingActivity extends AppCompatActivity {
         LocationSymbol(Context context){super(context);}
         @Override protected void onDraw(Canvas canvas){
             super.onDraw(canvas);
-            float x=getWidth()/2f,y=getHeight()/2f,r=Math.min(x,y);
-            paint.setStyle(Paint.Style.FILL);paint.setColor(theme.tint(theme.accent));
-            canvas.drawCircle(x,y,r,paint);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(theme.accent);
-            canvas.drawCircle(x,y,r*.63f,paint);
-            paint.setStyle(Paint.Style.FILL);
-            arrow.reset();arrow.moveTo(x,y-r*.42f);arrow.lineTo(x+r*.31f,y+r*.29f);
-            arrow.lineTo(x,y+r*.12f);arrow.lineTo(x-r*.31f,y+r*.29f);arrow.close();
-            canvas.drawPath(arrow,paint);
+            float w=getWidth(),h=getHeight(),d=getResources().getDisplayMetrics().density;
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(d);paint.setColor(theme.surface1);
+            for(float x=0;x<w;x+=24*d)canvas.drawLine(x,0,x,h,paint);
+            for(float y=0;y<h;y+=24*d)canvas.drawLine(0,y,w,y,paint);
+            paint.setStrokeWidth(9*d);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);paint.setColor(theme.accent);
+            arrow.reset();arrow.moveTo(w*.1f,h*.78f);arrow.lineTo(w*.28f,h*.78f);arrow.lineTo(w*.28f,h*.42f);arrow.lineTo(w*.57f,h*.42f);arrow.lineTo(w*.57f,h*.25f);arrow.lineTo(w*.85f,h*.25f);canvas.drawPath(arrow,paint);
+            paint.setStyle(Paint.Style.FILL);paint.setColor(theme.text);canvas.drawCircle(w*.1f,h*.78f,7*d,paint);
+            paint.setColor(theme.accent);canvas.drawCircle(w*.85f,h*.25f,13*d,paint);
+            paint.setColor(theme.onAccent());canvas.drawCircle(w*.85f,h*.25f,5*d,paint);
         }
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
