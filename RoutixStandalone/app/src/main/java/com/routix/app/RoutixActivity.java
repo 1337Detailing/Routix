@@ -154,7 +154,7 @@ public class RoutixActivity extends AppCompatActivity {
         if(mapMode){contentHost.addView(mapCard());}else if("record".equals(key))contentHost.addView(recordPage());else if("routes".equals(key))contentHost.addView(routesPage());else if("detail".equals(key)&&detailFile!=null)contentHost.addView(routeDetailPage(detailFile));else if("gpxlab".equals(key))contentHost.addView(gpxLabPage());else if("settings".equals(key))contentHost.addView(settingsPage());else if("stats".equals(key))contentHost.addView(statsPage());else if("more".equals(key))contentHost.addView(morePage());recordSheet="record".equals(key)?contentHost:null;updateDock();positionChrome();if(mapMode)drawRecordingTrace();
         if(mapMode&&guiding&&tracker!=null)updateRouteGuidance(lastLocation);if(animate&&RoutixTheme.motion(prefs)&&!(guiding&&prefs.getBoolean("battery_saver",true))){int d=animDuration();contentHost.setAlpha(0);contentHost.setTranslationY(dp((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))?20:8));contentHost.setScaleX((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))?.982f:1f);contentHost.setScaleY((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))?.982f:1f);contentHost.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(d).start();}
     }
-    private void updateDock(){ViewGroup r=(ViewGroup)dock;for(int i=0;i<r.getChildCount();i++){TextView t=(TextView)r.getChildAt(i);boolean on=selectedTab.equals(t.getTag())||("routes".equals(t.getTag())&&"detail".equals(selectedTab))||("more".equals(t.getTag())&&!"map".equals(selectedTab)&&!"record".equals(selectedTab)&&!"routes".equals(selectedTab)&&!"detail".equals(selectedTab));t.setTextColor(on?accent:MUTED);TerrainIcon symbol=new TerrainIcon(String.valueOf(t.getTag()),on?accent:MUTED);symbol.setBounds(0,0,dp(22),dp(22));t.setCompoundDrawables(null,symbol,null,null);t.setBackground(on?surface(SURFACE2,12):null);if((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))&&!(guiding&&prefs.getBoolean("battery_saver",true)))t.animate().scaleX(on?1.055f:1f).scaleY(on?1.055f:1f).setDuration(180).start();}}
+    private void updateDock(){ViewGroup r=(ViewGroup)dock;for(int i=0;i<r.getChildCount();i++){TextView t=(TextView)r.getChildAt(i);boolean on=selectedTab.equals(t.getTag())||("routes".equals(t.getTag())&&"detail".equals(selectedTab))||("more".equals(t.getTag())&&!"map".equals(selectedTab)&&!"record".equals(selectedTab)&&!"routes".equals(selectedTab)&&!"detail".equals(selectedTab));t.setTextColor(on?RoutixTheme.ink(accent):MUTED);TerrainIcon symbol=new TerrainIcon(String.valueOf(t.getTag()),on?RoutixTheme.ink(accent):MUTED);symbol.setBounds(0,0,dp(22),dp(22));t.setCompoundDrawables(null,symbol,null,null);t.setSelected(on);t.setBackground(on?surface(accent,12):null);if((RoutixTheme.motion(prefs)&&prefs.getBoolean("rich_animations",false))&&!(guiding&&prefs.getBoolean("battery_saver",true)))t.animate().scaleX(on?1.055f:1f).scaleY(on?1.055f:1f).setDuration(180).start();}}
 
     private View mapCard(){
         LinearLayout floating=new LinearLayout(this);floating.setOrientation(LinearLayout.VERTICAL);View floatingControls=buildMapControls();LinearLayout.LayoutParams controlLayout=new LinearLayout.LayoutParams(-2,dp(52));controlLayout.gravity=Gravity.END;controlLayout.bottomMargin=dp(guiding?6:10);floating.addView(floatingControls,controlLayout);
@@ -167,8 +167,8 @@ public class RoutixActivity extends AppCompatActivity {
         TextView stop=pill(getString(R.string.route_stop),RED);stop.setMinHeight(0);stop.setOnClickListener(v->stopGuidance());LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,dp(48),.8f);sp.leftMargin=dp(5);essential.addView(stop,sp);
         TextView more=pill("•••",SURFACE2);more.setMinHeight(0);more.setContentDescription("Plus d’actions de guidage");LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(48),dp(48));mp.leftMargin=dp(5);essential.addView(more,mp);card.addView(essential);
         LinearLayout secondary=new LinearLayout(this);secondary.setGravity(Gravity.CENTER_VERTICAL);secondary.setPadding(0,dp(5),0,0);secondary.setVisibility(View.GONE);
-        guideProgress=compactMetric("—",getString(R.string.metric_covered));secondary.addView(guideProgress,new LinearLayout.LayoutParams(0,dp(44),1));
-        TextView resume=pill(getString(R.string.route_resume_here),SURFACE2);resume.setMinHeight(0);resume.setOnClickListener(v->resumeGuidanceHere());LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,dp(44),1.2f);rp.leftMargin=dp(5);secondary.addView(resume,rp);card.addView(secondary);
+        guideProgress=compactMetric("—",getString(R.string.metric_covered));secondary.addView(guideProgress,new LinearLayout.LayoutParams(0,dp(48),1));
+        TextView resume=pill(getString(R.string.route_resume_here),SURFACE2);resume.setMinHeight(0);resume.setOnClickListener(v->resumeGuidanceHere());LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,dp(48),1.2f);rp.leftMargin=dp(5);secondary.addView(resume,rp);card.addView(secondary);
         more.setOnClickListener(v->{press(v);boolean open=secondary.getVisibility()!=View.VISIBLE;secondary.setVisibility(open?View.VISIBLE:View.GONE);more.setText(open?"⌄":"•••");});
         floating.addView(card);return floating;
     }
@@ -184,7 +184,7 @@ public class RoutixActivity extends AppCompatActivity {
         LinearLayout.LayoutParams avgLp=new LinearLayout.LayoutParams(0,dp(66),1);avgLp.leftMargin=dp(8);
         live.addView(recordAverage,avgLp);p.addView(live);
         LinearLayout main=new LinearLayout(this);main.setOrientation(LinearLayout.VERTICAL);recordMain=pill(getString(recording?R.string.record_finish:R.string.record_start),recording?RED:accent);recordMain.setOnClickListener(v->{press(v);if(recording)finishRecording();else startRecording();});main.addView(recordMain,new LinearLayout.LayoutParams(-1,dp(60)));LinearLayout flags=new LinearLayout(this);flags.setPadding(0,dp(10),0,0);main.addView(flags);reverseButton=pill(getString(R.string.record_reverse),SURFACE2);twoSidesButton=pill(getString(R.string.record_both_sides),SURFACE2);reverseButton.setOnClickListener(v->addEvent("REVERSE","Marche arrière"));twoSidesButton.setOnClickListener(v->addEvent("TWO_SIDES","2 côtés"));LinearLayout.LayoutParams b1=new LinearLayout.LayoutParams(0,dp(54),1);b1.leftMargin=dp(8);flags.addView(reverseButton,b1);LinearLayout.LayoutParams b2=new LinearLayout.LayoutParams(0,dp(54),1);b2.leftMargin=dp(7);flags.addView(twoSidesButton,b2);p.addView(main);
-        pauseButton=pill(getString(paused?R.string.notification_resume:R.string.notification_pause),SURFACE2);pauseButton.setOnClickListener(v->togglePause());LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(46));pp.topMargin=dp(8);p.addView(pauseButton,pp);setFlagEnabled(recording);TextView info=text(getString(R.string.record_help),12,Typeface.NORMAL,MUTED);info.setPadding(0,dp(17),0,0);p.addView(info);sv.addView(p);return sv;
+        pauseButton=pill(getString(paused?R.string.notification_resume:R.string.notification_pause),SURFACE2);pauseButton.setOnClickListener(v->togglePause());LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(48));pp.topMargin=dp(8);p.addView(pauseButton,pp);setFlagEnabled(recording);TextView info=text(getString(R.string.record_help),12,Typeface.NORMAL,MUTED);info.setPadding(0,dp(17),0,0);p.addView(info);sv.addView(p);return sv;
     }
 
     private View routesPage(){
@@ -414,7 +414,7 @@ public class RoutixActivity extends AppCompatActivity {
         p.addView(choiceRow("Zoom fixe","map_fixed_zoom",new int[]{15,16,17,18,19},new String[]{"15","16","17","18","19"},17,this::recenterIfLocated));
         p.addView(toggleRow("Vue inclinée (carte en ligne)","Perspective durant le guidage","map_tilt",true,this::recenterIfLocated));
         menu(p,"Cartes hors ligne","",this::offlineMenu);
-        menu(p,"Réinitialiser la carte","",()->resetSettingsSection("recording_color","guidance_color","ahead_color","guidance_trace_style","marker_color","map_appearance","auto_night","route_width","map_marker_size","map_auto_zoom","map_fixed_zoom","map_tilt"));
+        menu(p,"Réinitialiser la carte","",()->resetSettingsSection("recording_color","guidance_color","ahead_color","guidance_trace_style","marker_color","map_appearance","auto_night","route_width","map_marker_size","map_auto_zoom","map_fixed_zoom","map_tilt","position_icon"));
         p.addView(section("Guidage"));
         p.addView(toggleRow("Cap en haut","Mode de suivi par défaut","default_heading_up",true,()->{headingUp=prefs.getBoolean("default_heading_up",true);if(modern!=null)modern.heading(headingUp);if(offline&&!headingUp)map.setMapOrientation(0);}));
         p.addView(toggleRow(getString(R.string.setting_guide_departure),getString(R.string.setting_guide_departure_summary),"guide_to_start",true,()->{}));
@@ -477,7 +477,7 @@ public class RoutixActivity extends AppCompatActivity {
                     if(profiles.apply(name)){
                         headingUp=prefs.getBoolean("default_heading_up",true);if(modern!=null)modern.heading(headingUp);
                         if(offline&&!headingUp)map.setMapOrientation(0);
-                        refreshPositionMarker();refreshInterfaceTheme();showTab("settings",false);toast("Profil appliqué");
+                        refreshInterfaceTheme();refreshPositionMarker();showTab("settings",false);toast("Profil appliqué");
                     }else toast("Profil indisponible");
                     break;
                 case 1:
@@ -516,10 +516,14 @@ public class RoutixActivity extends AppCompatActivity {
     }
     private void resetSettingsSection(String... keys){
         SharedPreferences.Editor edit=prefs.edit();for(String key:keys)edit.remove(key);edit.apply();
-        headingUp=prefs.getBoolean("default_heading_up",true);
-        if(modern!=null)modern.heading(headingUp);
-        if(offline&&!headingUp)map.setMapOrientation(0);
-        applyRuntimePrefs();applyMapStyle();showTab("settings",false);
+        List<String> changed=java.util.Arrays.asList(keys);
+        if(changed.contains("default_heading_up")){
+            headingUp=prefs.getBoolean("default_heading_up",true);
+            if(modern!=null)modern.heading(headingUp);
+            if(offline&&!headingUp)map.setMapOrientation(0);
+        }
+        if(changed.contains("map_appearance")){applyMapStyle();refreshPositionMarker();}
+        applyRuntimePrefs();showTab("settings",false);
     }
     private void recenterIfLocated(){if(lastLocation!=null)recenter();}
     private boolean matchesSetting(View view,String query){
@@ -797,11 +801,11 @@ public class RoutixActivity extends AppCompatActivity {
         long age=current==null?Long.MAX_VALUE:
             (android.os.SystemClock.elapsedRealtimeNanos()-current.getElapsedRealtimeNanos())/1_000_000L;
         if(age<0||age>20_000||current==null){
-            gpsStatus.setText(getString(R.string.gps_missing));gpsStatus.setTextColor(PEACH);
+            gpsStatus.setText(getString(R.string.gps_missing));gpsStatus.setTextColor(theme.readable(PEACH));
         }else if(current.getAccuracy()>35){
-            gpsStatus.setText(getString(R.string.gps_weak));gpsStatus.setTextColor(PEACH);
+            gpsStatus.setText(getString(R.string.gps_weak));gpsStatus.setTextColor(theme.readable(PEACH));
         }else{
-            gpsStatus.setText(getString(R.string.gps_ok));gpsStatus.setTextColor(GREEN);
+            gpsStatus.setText(getString(R.string.gps_ok));gpsStatus.setTextColor(theme.readable(GREEN));
         }
     }
     private void applyRuntimePrefs(){boolean saver=prefs.getBoolean("battery_saver",true);if((recording||guiding)&&!saver&&prefs.getBoolean("keep_screen",false))getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);if(headerSpeed!=null)headerSpeed.setVisibility(prefs.getBoolean("show_speed",true)?View.VISIBLE:View.GONE);}
