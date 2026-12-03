@@ -950,11 +950,11 @@ public class RoutixActivity extends AppCompatActivity {
         LinearLayout p=column();int pad=prefs.getBoolean("compact_ui",false)?12:18;
         p.setPadding(dp(pad),dp(18),dp(pad),dp(28));
         TextView word=text("ROUTIX  /  SIGNAL",10,Typeface.BOLD,theme.readable(accent));word.setLetterSpacing(.15f);p.addView(word);
-        TextView heading=text(title,36,Typeface.BOLD,TEXT);heading.setLetterSpacing(-.045f);addSpaced(p,heading,-2,8);
+        TextView heading=text(title,36,Typeface.BOLD,TEXT);heading.setLetterSpacing(-.045f);ViewCompat.setAccessibilityHeading(heading,true);addSpaced(p,heading,-2,8);
         if(sub!=null&&!sub.trim().isEmpty()){TextView secondary=text(sub,14,Typeface.NORMAL,MUTED);addSpaced(p,secondary,-2,4);}
         View space=new View(this);p.addView(space,new LinearLayout.LayoutParams(-1,dp(18)));return p;
     }
-    private TextView section(String s){TextView t=text(s,13,Typeface.BOLD,MUTED);t.setPadding(dp(2),dp(20),0,dp(8));t.setLetterSpacing(.04f);t.setTag("signal.section");return t;}
+    private TextView section(String s){TextView t=text(s,13,Typeface.BOLD,MUTED);t.setPadding(dp(2),dp(20),0,dp(8));t.setLetterSpacing(.04f);t.setTag("signal.section");ViewCompat.setAccessibilityHeading(t,true);return t;}
 
     private TextView text(String s,float size,int style,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(RoutixTheme.textSize(prefs,size));t.setTextColor(theme.readable(color));t.setTypeface(RoutixTheme.typeface(prefs,style));t.setIncludeFontPadding(false);t.setLineSpacing(dp(2),1);return t;}
     private TextView pill(String s,int color){TextView t=text(s,13,Typeface.BOLD,(color==accent||color==GREEN||color==PEACH||color==RED)?RoutixTheme.ink(color):TEXT);t.setTextColor((color==accent||color==GREEN||color==PEACH||color==RED)?RoutixTheme.ink(color):TEXT);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(52));t.setPadding(dp(8),dp(8),dp(8),dp(8));t.setMaxLines(2);androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(t,Math.round(RoutixTheme.textSize(prefs,11)),Math.round(RoutixTheme.textSize(prefs,15)),1,android.util.TypedValue.COMPLEX_UNIT_SP);t.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(theme.tint(accent)),surface(color,RoutixTheme.CORNER),null));return t;}
