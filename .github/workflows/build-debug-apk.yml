@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+# Avoid parallel dependency downloads for superseded commits on the same PR.
+concurrency:
+  group: routix-debug-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -51,7 +56,20 @@ jobs:
 
       - name: Build and test Routix
         working-directory: RoutixStandalone
-        run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/routix-gradle-$attempt.log"
+            if gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            # Only retry temporary repository rate limits, never compilation or test failures.
+            if [ "$attempt" -eq 3 ] || ! grep -Eq 'Received status code 429|Too Many Requests' "$log" || grep -Eq 'tests completed, [1-9][0-9]* failed|error: cannot find symbol|Compilation failed' "$log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 30))"
+          done
 
       - name: Upload UI layout checks
         if: always()
