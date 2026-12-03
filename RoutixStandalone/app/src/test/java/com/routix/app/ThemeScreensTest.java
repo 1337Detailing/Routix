@@ -17,7 +17,7 @@ import java.lang.reflect.*;
 import java.nio.charset.StandardCharsets;
 import static org.junit.Assert.*;
 
-@RunWith(RobolectricTestRunner.class) @Config(sdk=28,qualifiers="mdpi")
+@RunWith(RobolectricTestRunner.class) @Config(sdk=28,qualifiers="fr-mdpi")
 @LooperMode(LooperMode.Mode.PAUSED) @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ThemeScreensTest {
     private Object get(Object a,String key)throws Exception{Field f=RoutixActivity.class.getDeclaredField(key);f.setAccessible(true);return f.get(a);}

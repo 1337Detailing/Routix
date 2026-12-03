@@ -81,3 +81,5 @@ Le build de phase 2 (bb2cf07) a effectivement réussi, mais il réutilisait trop
 - Écran autorisations : illustration originale de trajet, identité Signal, contrôle du retour tactile.
 - Tests visuels étendus à quatre thèmes et test d'interaction des catégories.
 Les données, les identifiants de paquet debug et stable, la signature de debug, le moteur GPS et le stockage sont conservés. Toujours Java/AppCompat : une migration Compose/DataStore complète reste un chantier distinct ; le problème longue durée et la route d'approche doivent encore être reproduits sur téléphone. Aucun push master ni déploiement Play.
+
+Contrôle visuel : premier build Signal réussi ([47183106518](https://github.com/1337Detailing/Routix/actions/runs/47183106518)). Les captures ont révélé un décalage d'alignement des boutons et des pictogrammes dans les rangées horizontales. Correction de l'alignement sur ligne de base et centrage explicite des pictogrammes. Captures de thème en locale française.
