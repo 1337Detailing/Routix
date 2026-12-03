@@ -307,13 +307,17 @@ public class RoutixActivity extends AppCompatActivity {
         TextView choose=pill("Fichier : "+store.displayName(selected)+"  ▾",SURFACE2);choose.setOnClickListener(v->{String[] labels=new String[files.size()];for(int i=0;i<files.size();i++)labels[i]=store.displayName(files.get(i));new RoutixDialogs.Builder(this).setTitle("GPX à analyser").setItems(labels,(d,w)->{prefs.edit().putString("gpx_lab_file",files.get(w).getName()).apply();showTab("gpxlab",false);}).show();});p.addView(choose,new LinearLayout.LayoutParams(-1,dp(50)));p.addView(section("Avant / après"));LinearLayout compare=new LinearLayout(this);compare.addView(bigMetric(String.valueOf(input),"AVANT\npoints bruts",PEACH),new LinearLayout.LayoutParams(0,dp(112),1));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(112),1);cp.leftMargin=dp(9);compare.addView(bigMetric(String.valueOf(output),"APRÈS\npoints utiles",GREEN),cp);p.addView(compare);TextView delta=infoCard("Transformation","−"+Math.max(0,input-output)+" points • "+invalid+" invalides • "+dup+" doublons • "+simp+" simplifiés");LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2);dl.topMargin=dp(9);p.addView(delta,dl);p.addView(section("Pipeline"));p.addView(stage("01","Validation GPS",invalid+" points rejetés",invalid>0?PEACH:GREEN));p.addView(stage("02","Déduplication",dup+" points trop proches supprimés",dup>0?BLUE:GREEN));p.addView(stage("03","Simplification conservatrice",simp+" points retirés sans casser les retours",MAUVE));p.addView(stage("04","Recalage routier",matched?("Actif • confiance "+confidence+" % • "+generated+" étapes ajoutées"):"Non appliqué / trace propre conservée",matched?TEAL:MUTED));p.addView(section("Contrôles"));p.addView(toggleRow("Optimiseur GPX","OFF = import brut : aucun point supprimé, simplifié ou recalé. ON = nettoyage et recalage routier.","gpx_match_roads",true,()->{}));sv.addView(p);return sv;
     }
 
-    private View morePage(){ScrollView sv=new ScrollView(this);LinearLayout p=page(getString(R.string.screen_more),"");
-        menu(p,getString(R.string.screen_stats),"",()->showTab("stats",true));menu(p,getString(R.string.screen_settings),"",()->showTab("settings",true));
-        menu(p,getString(R.string.menu_offline),"",this::offlineMenu);menu(p,getString(R.string.menu_updates),"",this::updateMenu);menu(p,getString(R.string.menu_diagnostics),"",this::exportDiagnostics);menu(p,getString(R.string.menu_privacy),"",()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://1337detailing.github.io/Routix/privacy.html"))));
-        TextView advanced=pill(getString(R.string.advanced_settings),SURFACE2);p.addView(advanced,new LinearLayout.LayoutParams(-1,dp(52)));LinearLayout extra=new LinearLayout(this);extra.setOrientation(LinearLayout.VERTICAL);extra.setVisibility(View.VISIBLE);menu(extra,getString(R.string.screen_gpx),"",()->showTab("gpxlab",true));p.addView(extra);
-        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence v,int st,int c,int a){}public void onTextChanged(CharSequence v,int st,int before,int count){String query=v.toString().trim().toLowerCase(Locale.ROOT);for(int i=2;i<p.getChildCount();i++){View child=p.getChildAt(i);if(child==extra){boolean has=false;for(int j=0;j<extra.getChildCount();j++){View row=extra.getChildAt(j);boolean match=matchesSetting(row,query);row.setVisibility(match?View.VISIBLE:View.GONE);has|=match;}extra.setVisibility(has?View.VISIBLE:View.GONE);}else child.setVisibility(matchesSetting(child,query)?View.VISIBLE:View.GONE);}}public void afterTextChanged(Editable v){}});
-        sv.addView(p);return sv;}
-    private boolean matchesSetting(View view,String query){if(query.isEmpty())return true;if(view instanceof TextView)return ((TextView)view).getText().toString().toLowerCase(Locale.ROOT).contains(query);if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=0;i<group.getChildCount();i++)if(matchesSetting(group.getChildAt(i),query))return true;}return false;}
+    private View morePage(){
+        ScrollView sv=new ScrollView(this);LinearLayout p=page(getString(R.string.screen_more),"");
+        menu(p,getString(R.string.screen_stats),"",()->showTab("stats",true));
+        menu(p,getString(R.string.screen_settings),"",()->showTab("settings",true));
+        menu(p,getString(R.string.menu_offline),"",this::offlineMenu);
+        menu(p,getString(R.string.screen_gpx),"",()->showTab("gpxlab",true));
+        menu(p,getString(R.string.menu_updates),"",this::updateMenu);
+        menu(p,getString(R.string.menu_diagnostics),"",this::exportDiagnostics);
+        menu(p,getString(R.string.menu_privacy),"",()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://1337detailing.github.io/Routix/privacy.html"))));
+        sv.addView(p);return sv;
+    }
     private View statsPage(){
         ScrollView sv=new ScrollView(this);LinearLayout p=page(getString(R.string.screen_stats),"");
         List<SessionStatsStore.Entry> entries=new SessionStatsStore(prefs).entries();
@@ -366,7 +370,7 @@ public class RoutixActivity extends AppCompatActivity {
         p.addView(toggleRow(getString(R.string.setting_battery_saver),getString(R.string.setting_battery_summary),"battery_saver",true,this::applyRuntimePrefs));
         p.addView(toggleRow(getString(R.string.setting_keep_screen),getString(R.string.setting_keep_screen_summary),"keep_screen",false,this::applyRuntimePrefs));
         p.addView(section("Animations et GPS"));
-        LinearLayout extra=new LinearLayout(this);extra.setOrientation(LinearLayout.VERTICAL);extra.setVisibility(View.GONE);
+        LinearLayout extra=new LinearLayout(this);extra.setOrientation(LinearLayout.VERTICAL);extra.setVisibility(View.VISIBLE);
         extra.addView(toggleRow(getString(R.string.setting_animations),getString(R.string.setting_animations_summary),"animations",true,()->{}));
         extra.addView(choiceRow(getString(R.string.setting_animation_speed),"anim_speed",new int[]{120,180,220,320,450},new String[]{"Très rapide","Rapide","Équilibrée","Douce","Cinématique"},220,()->{}));
         extra.addView(toggleRow(getString(R.string.setting_rich_animations),getString(R.string.setting_rich_animations_summary),"rich_animations",true,()->{}));
