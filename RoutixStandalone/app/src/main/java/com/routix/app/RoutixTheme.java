@@ -6,45 +6,46 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import androidx.core.graphics.ColorUtils;
 
-/** Shared matte-black and sand design tokens for every native screen. */
+/** Shared glacier and graphite design tokens. */
 final class RoutixTheme {
-    static final int BLACK=Color.rgb(10,10,10), SAND=Color.rgb(216,196,138);
-    static final int CARD=Color.rgb(21,21,19), CARD_HIGH=Color.rgb(28,28,25);
-    static final int INK=Color.rgb(235,233,227), MUTED=Color.rgb(170,169,161);
-    static final int OUTLINE=Color.rgb(56,56,49);
-    static final int CORNER=16, CORNER_LARGE=24, TAP_MIN=48;
+    static final int BLACK=Color.rgb(18,23,34), SAND=Color.rgb(171,191,255);
+    static final int CARD=Color.rgb(28,35,49), CARD_HIGH=Color.rgb(39,48,66);
+    static final int INK=Color.rgb(240,244,255), MUTED=Color.rgb(183,195,216);
+    static final int OUTLINE=Color.rgb(65,76,99);
+    static final int CORNER=24, CORNER_LARGE=32, TAP_MIN=48;
     static final int MOTION_SHORT=180, MOTION_MEDIUM=300;
     static final class Tokens {
         final String flavor;
         final int background,surface,content,secondaryContent,success,error,warning,info,navigation;
         final int base,mantle,crust,surface0,surface1,surface2,overlay0,overlay1,overlay2,text,subtext1,subtext0;
         final int rosewater,flamingo,pink,mauve,red,maroon,peach,yellow,green,teal,sky,sapphire,blue,lavender,accent;
-        Tokens(boolean light) {
-            flavor=light?"map-light":"sand";
-            base=light?Color.rgb(245,242,233):BLACK;
-            mantle=light?Color.rgb(236,232,221):CARD;
-            crust=light?Color.rgb(249,247,241):Color.rgb(5,5,5);
-            surface0=light?Color.rgb(222,217,205):CARD_HIGH;
-            surface1=light?Color.rgb(205,200,190):OUTLINE;
-            surface2=light?Color.rgb(194,189,180):Color.rgb(47,47,42);
-            overlay0=light?Color.rgb(172,169,161):Color.rgb(74,74,67);
-            overlay1=light?Color.rgb(145,143,136):Color.rgb(102,101,92);
-            overlay2=light?Color.rgb(113,113,107):Color.rgb(133,132,126);
-            text=light?Color.rgb(31,30,27):INK;
-            subtext1=light?Color.rgb(77,75,69):Color.rgb(197,194,184);
-            subtext0=light?Color.rgb(91,88,81):MUTED;
+        Tokens(boolean light) { this(light,false); }
+        Tokens(boolean light, boolean amoled) {
+            flavor=light?"map-light":amoled?"amoled":"graphite";
+            base=light?Color.rgb(244,247,252):amoled?Color.BLACK:BLACK;
+            mantle=light?Color.rgb(255,255,255):amoled?Color.rgb(14,14,18):CARD;
+            crust=light?Color.rgb(232,238,249):amoled?Color.BLACK:Color.rgb(11,15,24);
+            surface0=light?Color.rgb(226,234,248):amoled?Color.rgb(25,27,34):CARD_HIGH;
+            surface1=light?Color.rgb(198,211,235):OUTLINE;
+            surface2=light?Color.rgb(214,225,246):Color.rgb(50,61,83);
+            overlay0=light?Color.rgb(167,184,213):Color.rgb(85,101,132);
+            overlay1=light?Color.rgb(105,124,159):Color.rgb(125,142,171);
+            overlay2=light?Color.rgb(75,93,127):Color.rgb(160,177,204);
+            text=light?Color.rgb(20,33,58):INK;
+            subtext1=light?Color.rgb(50,68,99):Color.rgb(208,219,239);
+            subtext0=light?Color.rgb(71,88,120):MUTED;
             rosewater=Color.rgb(222,192,170);flamingo=rosewater;
             pink=Color.rgb(199,159,159);mauve=SAND;
             red=Color.rgb(224,121,116);maroon=red;
             peach=Color.rgb(223,174,120);yellow=SAND;
             green=Color.rgb(150,200,159);teal=Color.rgb(139,187,175);
             sky=Color.rgb(151,184,198);sapphire=SAND;blue=sky;lavender=SAND;
-            accent=SAND;
+            accent=light?Color.rgb(52,79,161):SAND;
             background=base;surface=mantle;content=text;secondaryContent=subtext0;
-            success=green;error=red;warning=peach;info=blue;navigation=SAND;
+            success=green;error=red;warning=peach;info=blue;navigation=accent;
         }
         int readable(int color) {
-            if (color==Color.BLACK) return color; // Ink reserved for sand-filled controls.
+            if (color==Color.BLACK) return color; // Ink reserved for filled controls.
             return ColorUtils.calculateContrast(color,base)>=4.5 &&
                 ColorUtils.calculateContrast(color,mantle)>=4.5?color:text;
         }
@@ -53,7 +54,12 @@ final class RoutixTheme {
         int tint(int color){return ColorUtils.blendARGB(base,color,.16f);}
         boolean light(){return "map-light".equals(flavor);}
     }
-    static Tokens from(SharedPreferences unused){return new Tokens(false);}
+    static Tokens from(SharedPreferences p){
+        String mode=p.getString("ui_theme_mode","auto");
+        boolean light="light".equals(mode)||("auto".equals(mode)&&(android.content.res.Resources.getSystem().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)!=android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        return new Tokens(light,"amoled".equals(mode));
+    }
+    static Tokens darkMap(){return new Tokens(false);}
     static Tokens from(Context context){return from(context.getSharedPreferences("routix",0));}
     static Tokens lightMap(){return new Tokens(true);}
     static Tokens flavor(String flavor,String accent){return "map-light".equals(flavor)?lightMap():new Tokens(false);}
@@ -77,6 +83,6 @@ final class RoutixTheme {
         a.getWindow().setStatusBarColor(t.base);a.getWindow().setNavigationBarColor(t.base);
         androidx.core.view.WindowInsetsControllerCompat c=androidx.core.view.WindowCompat
             .getInsetsController(a.getWindow(),a.getWindow().getDecorView());
-        c.setAppearanceLightStatusBars(false);c.setAppearanceLightNavigationBars(false);
+        c.setAppearanceLightStatusBars(t.light());c.setAppearanceLightNavigationBars(t.light());
     }
 }
