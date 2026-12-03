@@ -378,7 +378,32 @@ public class RoutixActivity extends AppCompatActivity {
         extra.addView(toggleRow(getString(R.string.setting_optimize_import),getString(R.string.setting_optimize_import_summary),"gpx_match_roads",false,()->{}));
         menu(extra,getString(R.string.menu_background_gps),"",this::openBackgroundGpsSettings);
          menu(extra,getString(R.string.menu_battery),"",this::openBatterySettings);
-         menu(extra,getString(R.string.menu_diagnostics),"",this::exportDiagnostics);p.addView(extra);advanced.setOnClickListener(v->extra.setVisibility(extra.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));sv.addView(p);return sv;}
+         menu(extra,getString(R.string.menu_diagnostics),"",this::exportDiagnostics);p.addView(extra);
+        search.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence v,int st,int c,int a){}
+            public void onTextChanged(CharSequence v,int st,int before,int count){
+                String query=v.toString().trim().toLowerCase(Locale.ROOT);
+                for(int i=2;i<p.getChildCount();i++){
+                    View child=p.getChildAt(i);
+                    if(child==extra){
+                        boolean has=false;
+                        for(int j=0;j<extra.getChildCount();j++){
+                            View row=extra.getChildAt(j);boolean match=matchesSetting(row,query);
+                            row.setVisibility(match?View.VISIBLE:View.GONE);has|=match;
+                        }
+                        extra.setVisibility(has?View.VISIBLE:View.GONE);
+                    }else child.setVisibility(matchesSetting(child,query)?View.VISIBLE:View.GONE);
+                }
+            }
+            public void afterTextChanged(Editable v){}
+        });
+        sv.addView(p);return sv;}
+    private boolean matchesSetting(View view,String query){
+        if(query.isEmpty())return true;
+        if(view instanceof TextView)return ((TextView)view).getText().toString().toLowerCase(Locale.ROOT).contains(query);
+        if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=0;i<group.getChildCount();i++)if(matchesSetting(group.getChildAt(i),query))return true;}
+        return false;
+    }
     private void showMapStyleMenu(){new RoutixDialogs.Builder(this).setTitle("Fond de carte").setItems(new String[]{"Clair","Sombre"},(d,w)->{prefs.edit().putString("map_appearance",w==0?"light":"dark").putBoolean("auto_night",false).apply();applyMapStyle();}).show();}
     private void offlineMenu(){List<String> labels=new ArrayList<>();labels.add("Carte en ligne");for(FranceOfflineManager.Pack p:FranceOfflineManager.PACKS)labels.add(p.label+(FranceOfflineManager.isInstalled(this,p)?" • installé":" • télécharger"));new RoutixDialogs.Builder(this).setTitle("Cartes hors ligne").setItems(labels.toArray(new String[0]),(d,w)->{if(w==0){prefs.edit().remove("offline_pack").apply();applyMapStyle();return;}FranceOfflineManager.Pack pack=FranceOfflineManager.PACKS.get(w-1);if(FranceOfflineManager.isInstalled(this,pack)){prefs.edit().putString("offline_pack",pack.id).apply();applyMapStyle();toast("Carte hors ligne : "+pack.label);}else try{FranceOfflineManager.download(this,pack);toast("Téléchargement lancé. Sélectionne le pack une fois terminé.");}catch(RuntimeException e){DiagnosticLog.error("offline download",e);toast("Téléchargement indisponible");}}).show();}
     private void updateMenu(){
