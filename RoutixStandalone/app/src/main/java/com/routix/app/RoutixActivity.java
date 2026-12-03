@@ -384,6 +384,8 @@ public class RoutixActivity extends AppCompatActivity {
     private View settingsPage(){
         ScrollView sv=new ScrollView(this);LinearLayout p=page(getString(R.string.screen_settings),"");
         EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Rechercher un réglage");search.setHintTextColor(MUTED);search.setTextColor(TEXT);search.setPadding(dp(16),0,dp(16),0);search.setBackground(surface(SURFACE,24));p.addView(search,new LinearLayout.LayoutParams(-1,dp(56)));
+        p.addView(section("Profils"));
+        menu(p,"Profils de réglages","Sauvegarder et basculer",this::profilesMenu);
         p.addView(section("Apparence"));
         p.addView(stringChoiceRow("Thème","ui_theme_mode",new String[]{"auto","light","dark","amoled"},new String[]{"Système","Clair","Sombre","AMOLED"},"auto",this::refreshInterfaceTheme));
         p.addView(colorSettingRow("Couleur d’accent","ui_accent_color",accent,this::refreshInterfaceTheme));
@@ -405,7 +407,7 @@ public class RoutixActivity extends AppCompatActivity {
         p.addView(colorSettingRow(getString(R.string.setting_marker_color),"marker_color",PEACH,()->{if(modern!=null)modern.refreshStyle();}));
         p.addView(stringChoiceRow(getString(R.string.setting_map_background),"map_appearance",new String[]{"theme","light","dark"},new String[]{getString(R.string.map_theme_auto),getString(R.string.map_theme_light),getString(R.string.map_theme_dark)},"theme",this::applyMapStyle));
         p.addView(toggleRow(getString(R.string.setting_night_mode),getString(R.string.setting_night_summary),"auto_night",false,this::applyMapStyle));
-        p.addView(stringChoiceRow(getString(R.string.setting_position_icon),"position_icon",new String[]{"Camion","Voiture","Flèche","Point"},new String[]{getString(R.string.position_truck),getString(R.string.position_car),getString(R.string.position_arrow),getString(R.string.position_dot)},"Camion",()->{if(modern!=null){modern.onPause();modern.onStop();modern.onDestroy();modern=null;createModernMap();modern.onResume();}}));
+        p.addView(stringChoiceRow(getString(R.string.setting_position_icon),"position_icon",new String[]{"Camion","Voiture","Flèche","Point"},new String[]{getString(R.string.position_truck),getString(R.string.position_car),getString(R.string.position_arrow),getString(R.string.position_dot)},"Camion",this::refreshPositionMarker));
         p.addView(choiceRow("Épaisseur du tracé","route_width",new int[]{6,10,14,18},new String[]{"Fin","Normal","Épais","Très épais"},10,()->{redrawGuidance();drawRecordingTrace();if(modern!=null)modern.refreshStyle();}));
         p.addView(choiceRow("Taille du marqueur (carte en ligne)","map_marker_size",new int[]{60,80,100,120},new String[]{"Petit","Normal","Grand","Très grand"},80,()->{if(modern!=null)modern.refreshStyle();}));
         p.addView(toggleRow("Zoom automatique","Adapter le zoom à la prochaine instruction","map_auto_zoom",true,this::recenterIfLocated));
@@ -459,6 +461,59 @@ public class RoutixActivity extends AppCompatActivity {
             public void afterTextChanged(Editable v){}
         });
         sv.addView(p);return sv;}
+    private void profilesMenu(){
+        SettingsProfiles profiles=new SettingsProfiles(prefs);List<String> names=profiles.names();
+        List<String> options=new ArrayList<>();options.add("Enregistrer les réglages actuels");options.addAll(names);
+        new RoutixDialogs.Builder(this).setTitle("Profils de réglages").setItems(options.toArray(new String[0]),(d,w)->{
+            if(w==0)profileNameDialog("Nouveau profil","",name->profiles.save(name,false));
+            else profileActions(profiles,names.get(w-1));
+        }).show();
+    }
+    private void profileActions(SettingsProfiles profiles,String name){
+        String[] actions={"Appliquer","Mettre à jour","Renommer","Dupliquer","Supprimer"};
+        new RoutixDialogs.Builder(this).setTitle(name).setItems(actions,(d,w)->{
+            switch(w){
+                case 0:
+                    if(profiles.apply(name)){
+                        headingUp=prefs.getBoolean("default_heading_up",true);if(modern!=null)modern.heading(headingUp);
+                        if(offline&&!headingUp)map.setMapOrientation(0);
+                        refreshPositionMarker();refreshInterfaceTheme();showTab("settings",false);toast("Profil appliqué");
+                    }else toast("Profil indisponible");
+                    break;
+                case 1:
+                    new RoutixDialogs.Builder(this).setTitle("Remplacer le profil ?").setNegativeButton("Annuler",null)
+                        .setPositiveButton("Remplacer",(x,y)->{toast(profiles.save(name,true)?"Profil enregistré":"Enregistrement impossible");}).show();
+                    break;
+                case 2:profileNameDialog("Renommer",name,value->profiles.rename(name,value));break;
+                case 3:profileNameDialog("Dupliquer",name+" (copie)",value->profiles.duplicate(name,value));break;
+                case 4:new RoutixDialogs.Builder(this).setTitle("Supprimer "+name+" ?").setNegativeButton("Annuler",null)
+                    .setPositiveButton("Supprimer",(x,y)->{profiles.delete(name);profilesMenu();}).show();break;
+            }
+        }).show();
+    }
+    private void profileNameDialog(String title,String initial,java.util.function.Predicate<String> save){
+        EditText input=new EditText(this);input.setSingleLine(true);input.setText(initial);input.setHint("Nom");
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(60)});
+        AlertDialog dialog=new RoutixDialogs.Builder(this).setTitle(title).setView(input)
+            .setNegativeButton("Annuler",null).setPositiveButton("Enregistrer",null).create();
+        dialog.show();RoutixDialogs.style(dialog,this);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(save.test(input.getText().toString())){dialog.dismiss();profilesMenu();}
+            else input.setError("Nom vide, déjà utilisé ou indisponible");
+        });
+    }
+    private void refreshPositionMarker(){
+        if(offlinePosition!=null){
+            map.getOverlays().remove(offlinePosition);offlinePosition=null;
+        }
+        if(modern!=null){modern.onPause();modern.onStop();modern.onDestroy();modern=null;createModernMap();if(visible)modern.onResume();}
+        if(lastLocation!=null&&offline){
+            offlinePosition=new org.osmdroid.views.overlay.Marker(map);
+            offlinePosition.setIcon(new android.graphics.drawable.BitmapDrawable(getResources(),createPositionIcon(prefs.getString("position_icon","Camion"))));
+            offlinePosition.setAnchor(.5f,.5f);offlinePosition.setPosition(new GeoPoint(lastLocation.getLatitude(),lastLocation.getLongitude()));
+            map.getOverlays().add(offlinePosition);map.invalidate();
+        }
+    }
     private void resetSettingsSection(String... keys){
         SharedPreferences.Editor edit=prefs.edit();for(String key:keys)edit.remove(key);edit.apply();
         headingUp=prefs.getBoolean("default_heading_up",true);
